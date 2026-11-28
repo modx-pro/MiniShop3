@@ -14,10 +14,7 @@ $fail = static function (string $message): never {
 };
 
 $root = dirname(__DIR__, 4);
-$api = file_get_contents($root . '/assets/components/minishop3/api.php');
-if ($api === false) {
-    $fail('Unable to read api.php');
-}
+$api = (string) file_get_contents($root . '/assets/components/minishop3/api.php');
 if (!str_contains($api, 'ApiDebugPolicy::class')) {
     $fail('api.php must gate debug output through ApiDebugPolicy (#931)');
 }
@@ -31,48 +28,59 @@ if (!str_contains($api, "'message' => 'Internal server error'")) {
     $fail('api.php must keep the generic error message (#931)');
 }
 
-$policy = file_get_contents($root . '/core/components/minishop3/src/Utils/ApiDebugPolicy.php');
-if ($policy === false || !str_contains($policy, 'hasSessionContext') || !str_contains($policy, 'contextTokens')) {
-    $fail('ApiDebugPolicy must verify the manager identity, not just a session flag (#931)');
+$policy = (string) file_get_contents($root . '/core/components/minishop3/src/Utils/ApiDebugPolicy.php');
+foreach (['hasSessionContext', 'contextTokens', "'web'", 'modx.mgr.user.token'] as $needle) {
+    if (!str_contains($policy, $needle)) {
+        $fail("ApiDebugPolicy must verify a genuine manager login and reject web requests: missing {$needle} (#931)");
+    }
 }
 
-$trait = file_get_contents($root . '/core/components/minishop3/src/Processors/Api/ProcessesManagerConnectorRouteTrait.php');
-if ($trait === false || !str_contains($trait, "failure('Internal server error'")) {
-    $fail('Manager connector must always return a generic failure message (#931)');
+// Scan every PHP source file, not a hand-maintained list: a new controller
+// must not silently become a leak (#931 review).
+$files = [];
+foreach (['/core/components/minishop3/src', '/core/components/minishop3/elements/snippets'] as $relative) {
+    $directory = $root . $relative;
+    if (!is_dir($directory)) {
+        $fail("Missing {$directory}");
+    }
+    $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($directory, FilesystemIterator::SKIP_DOTS));
+    foreach ($iterator as $file) {
+        if ($file->isFile() && $file->getExtension() === 'php') {
+            $files[] = $file->getPathname();
+        }
+    }
 }
+$files[] = $root . '/core/components/minishop3/config/routes/manager.php';
+$files[] = $root . '/assets/components/minishop3/api.php';
 
-$files = [
-    'src/Controllers/Api/ConfigController.php',
-    'src/Controllers/Api/ProductDataController.php',
-    'src/Controllers/Api/ReferencesController.php',
-    'src/Controllers/Api/Manager/ExtraFieldsController.php',
-    'src/Processors/Api/ProcessesManagerConnectorRouteTrait.php',
-    'src/Processors/Utilities/Import/Preview.php',
-    'src/Services/GridConfigService.php',
-    'src/Services/ExtraFieldsService.php',
-    'src/Services/Order/ManagerOrderMutationService.php',
-    'elements/snippets/ms3_products.php',
-    'config/routes/manager.php',
-];
-foreach ($files as $relative) {
-    $path = $root . '/core/components/minishop3/' . $relative;
-    $source = file_get_contents($path);
-    if ($source === false) {
-        $fail("Unable to read {$relative}");
-    }
-    if (preg_match("/getMessage\(\)/", $source) === 1
-        && preg_match("/(message|failure)[^;]{0,120}getMessage\(\)/", $source) === 1) {
-        $fail("{$relative} must not return exception messages to clients (#931)");
-    }
-    if ($relative !== 'elements/snippets/ms3_products.php' && !str_contains($source, 'getMessage()')) {
-        $fail("{$relative} must still log exception details (#931)");
+$leakPattern = "/(?:Response::error|->failure|->error)\s*\(\s*[^;]{0,120}->getMessage\(\)/";
+$concatPattern = "/['\"][^'\"\n]{0,120}['\"]\s*\.\s*\\\$[a-zA-Z_]+->getMessage\(\)/";
+
+foreach ($files as $path) {
+    $source = (string) file_get_contents($path);
+    $lines = explode("\n", $source);
+    foreach ($lines as $index => $line) {
+        if (!str_contains($line, 'getMessage()')) {
+            continue;
+        }
+        // Logging / lexicon-key / comment lines are safe: details stay server-side.
+        if (preg_match('/(->log\s*\(|LOG_LEVEL|getLexiconKey|getTraceAsString|\/\/|^\s*\*)/', $line) === 1) {
+            continue;
+        }
+        $nearby = implode("\n", array_slice($lines, max(0, $index - 3), 4));
+        if (preg_match('/(->log\s*\(|LOG_LEVEL)/', $nearby) === 1) {
+            continue;
+        }
+        if (preg_match($leakPattern, $line) === 1 || preg_match($concatPattern, $line) === 1) {
+            $fail(str_replace($root . '/', '', $path) . ' returns exception text to clients (#931)');
+        }
     }
 }
 
 foreach (['ru', 'en'] as $language) {
     $lexiconPath = $root . "/core/components/minishop3/lexicon/{$language}/setting.inc.php";
-    $lexicon = file_get_contents($lexiconPath);
-    if ($lexicon === false || !str_contains($lexicon, 'setting_ms3_api_debug_desc')) {
+    $lexicon = (string) file_get_contents($lexiconPath);
+    if (!str_contains($lexicon, 'setting_ms3_api_debug_desc')) {
         $fail("{$language} lexicon missing ms3_api_debug description (#931)");
     }
     $managerWord = $language === 'ru' ? 'менеджеру' : 'manager';

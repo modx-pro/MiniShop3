@@ -702,7 +702,7 @@ class ManagerOrderProductsService
         $translated = $this->modx->lexicon($exception->getLexiconKey(), $placeholders);
         $message = is_string($translated) && $translated !== ''
             ? $translated
-            : $exception->getMessage();
+            : $exception->getLexiconKey();
         if ($shortage && $requestedForce && !$this->canOverrideInventory()) {
             return $this->error($message, HttpStatus::FORBIDDEN, $data);
         }

@@ -166,9 +166,11 @@ final class GridColumnTypeValidator
                 $config['relation']['resolvedTableName'] = $tableName;
                 $config['relation']['resolvedModelClass'] = $tableOrModel;
             } catch (\Exception $e) {
+                $this->modx->log(modX::LOG_LEVEL_ERROR, '[GridColumnTypeValidator] ' . $e->getMessage());
+
                 return [
                     'success' => false,
-                    'message' => "Invalid model class: {$tableOrModel}. " . $e->getMessage(),
+                    'message' => "Invalid model class: {$tableOrModel}",
                 ];
             }
         } else {
