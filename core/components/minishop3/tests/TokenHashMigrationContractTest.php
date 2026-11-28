@@ -35,7 +35,7 @@ $assertTrue(str_contains($migration, 'duplicate token_hash'), 'duplicate hashes 
 $assertTrue(str_ends_with($migration, "\n"), 'migration file ends with a newline');
 
 // #1069: the one-shot fallback used by the migration above must be catchable later.
-$followupPath = $component . '/migrations/20261127120000_enforce_unique_customer_token_hash.php';
+$followupPath = $component . '/migrations/20261127130000_enforce_unique_customer_token_hash.php';
 $followup = (string) file_get_contents($followupPath);
 
 $assertTrue(
@@ -43,8 +43,8 @@ $assertTrue(
     'follow-up detects duplicate hashes set-wise'
 );
 $assertTrue(
-    str_contains($followup, "COALESCE(MIN(CASE WHEN `token` <> '' THEN `id` END), MIN(`id`))"),
-    'a row with a plaintext token is preferred as the keeper'
+    str_contains($followup, 'COALESCE(MAX(CASE WHEN `expires_at` >= NOW() THEN `id` END), MAX(`id`))'),
+    'a still-valid (or newest) row is preferred as the keeper'
 );
 $assertTrue(
     str_contains($followup, 'SET `t`.`token_hash` = NULL'),
@@ -64,8 +64,8 @@ $assertTrue(
     'follow-up replaces an index left by the fallback'
 );
 $assertTrue(
-    str_contains($followup, "'unique' => false"),
-    'down() restores the non-unique index'
+    str_contains($followup, 'UNIQUE index left in place'),
+    'down() must not downgrade the unique index'
 );
 $assertTrue(str_ends_with($followup, "\n"), 'follow-up migration file ends with a newline');
 

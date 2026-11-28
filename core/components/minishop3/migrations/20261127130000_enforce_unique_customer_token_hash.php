@@ -14,8 +14,9 @@ use Phinx\Migration\AbstractMigration;
  * to the state declared in the schema.
  *
  * The duplicates are leftovers from the earlier MD5 backfill of rows with an
- * empty plaintext token; those tokens cannot be resolved anymore. If a row
- * with a plaintext token still exists in a group, that row is kept.
+ * empty plaintext token; those tokens cannot be resolved anymore. Within a
+ * duplicate group a still-valid row is preferred, otherwise the newest row;
+ * the other hashes are cleared (rows are kept).
  */
 final class EnforceUniqueCustomerTokenHash extends AbstractMigration
 {
@@ -38,7 +39,7 @@ final class EnforceUniqueCustomerTokenHash extends AbstractMigration
             "UPDATE {$quoted} AS `t`"
             . " INNER JOIN ("
             . "   SELECT `token_hash`,"
-            . "     COALESCE(MIN(CASE WHEN `token` <> '' THEN `id` END), MIN(`id`)) AS `keep_id`"
+            . "     COALESCE(MAX(CASE WHEN `expires_at` >= NOW() THEN `id` END), MAX(`id`)) AS `keep_id`"
             . "   FROM {$quoted}"
             . "   WHERE `token_hash` IS NOT NULL"
             . "   GROUP BY `token_hash`"
@@ -81,19 +82,11 @@ final class EnforceUniqueCustomerTokenHash extends AbstractMigration
             return;
         }
 
-        $table = $this->table('ms3_customer_tokens');
-        if (!$table->hasIndexByName('idx_token_hash')) {
-            return;
-        }
-
-        $table->removeIndexByName('idx_token_hash')->save();
-        $table->addIndex(['token_hash'], [
-            'name' => 'idx_token_hash',
-            'unique' => false,
-        ])->save();
-
+        // Keep the UNIQUE index: downgrading it would reproduce the schema
+        // drift this migration fixes, and the hashes cleared in up() cannot be
+        // restored. Rollback is therefore data-irreversible but schema-safe.
         $this->output->writeln(
-            '<comment>EnforceUniqueCustomerTokenHash::down: hashes cleared in up() cannot be restored.</comment>'
+            '<comment>EnforceUniqueCustomerTokenHash::down: cleared hashes cannot be restored; UNIQUE index left in place.</comment>'
         );
     }
 
