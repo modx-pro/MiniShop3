@@ -28,19 +28,24 @@ $assertTrue(str_contains($form, '{$address.comment}'), 'form renders the saved c
 $assertTrue(!str_contains($form, 'name="text_address"'), 'form does not post the order-only text_address');
 $assertTrue(!str_contains($form, '{$address.text_address}'), 'form does not read text_address');
 
+// Locate each labeled input by its own anchor; template comments may be
+// reworded without changing form behavior (#816 review).
+$fieldInput = static function (string $tpl, string $id) use ($fail): string {
+    $pattern = '/<label\s+for="' . preg_quote($id, '/') . '".*?<\/label>\s*<input\b[^>]*>/s';
+    if (!preg_match($pattern, $tpl, $matches)) {
+        $fail("cannot locate the labeled input for {$id}");
+    }
+
+    return $matches[0];
+};
+
 // The building input is optional in the API: no HTML required flag.
-$buildingBlock = substr($form, (int) strpos($form, 'for="building"'));
-$buildingBlock = substr($buildingBlock, 0, (int) strpos($buildingBlock, '{* Подъезд *}'));
-$assertTrue(!str_contains($buildingBlock, 'required'), 'building is not required in the form');
-$assertTrue(!str_contains($buildingBlock, 'text-danger'), 'building has no required marker');
+$buildingInput = $fieldInput($form, 'building');
+$assertTrue(!str_contains($buildingInput, 'required'), 'building is not required in the form');
+$assertTrue(!str_contains($buildingInput, 'text-danger'), 'building has no required marker');
 
-$cityBlock = substr($form, (int) strpos($form, 'for="city"'));
-$cityBlock = substr($cityBlock, 0, (int) strpos($cityBlock, '{* Улица *}'));
-$assertTrue(str_contains($cityBlock, 'required'), 'city stays required');
-
-$streetBlock = substr($form, (int) strpos($form, 'for="street"'));
-$streetBlock = substr($streetBlock, 0, (int) strpos($streetBlock, '{* Дом *}'));
-$assertTrue(str_contains($streetBlock, 'required'), 'street stays required');
+$assertTrue(str_contains($fieldInput($form, 'city'), 'required'), 'city stays required');
+$assertTrue(str_contains($fieldInput($form, 'street'), 'required'), 'street stays required');
 
 $row = (string) file_get_contents($component . '/elements/chunks/ms3_customer_address_row.tpl');
 $assertTrue(str_contains($row, '{$comment}'), 'address row prints the comment');
@@ -54,8 +59,16 @@ $assertTrue(
     'API requires only city and street'
 );
 $assertTrue(
-    str_contains($controller, '$this->missingRequiredFields(array_merge($address->toArray(), $input))'),
-    'update validates the effective record, not just partial input'
+    str_contains($controller, '$this->missingRequiredFields($input)'),
+    'create validates required fields'
+);
+$assertTrue(
+    str_contains($controller, '$this->invalidRequiredUpdates($input)'),
+    'update rejects client-supplied invalid required fields'
+);
+$assertTrue(
+    str_contains($controller, '$this->generateAddressHash($address->toArray())'),
+    'update hashes the full normalized record'
 );
 
 fwrite(STDOUT, "OK CustomerAddressFormContractTest\n");
