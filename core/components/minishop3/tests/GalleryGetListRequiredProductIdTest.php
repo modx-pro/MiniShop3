@@ -29,7 +29,8 @@ $read = static function (string $relative) use ($fail): string {
 $processor = $read('src/Processors/Gallery/GetList.php');
 
 $guard = strpos($processor, "getProperty('product_id', null)");
-$cast = strpos($processor, '(int)$this->getProperty(\'product_id\')');
+preg_match("/\\(int\\)\\s*\\\$this->getProperty\\(\\s*'product_id'\\s*\\)/", $processor, $castMatch, PREG_OFFSET_CAPTURE);
+$cast = $castMatch[0][1] ?? false;
 if ($guard === false || $cast === false || $guard > $cast) {
     $fail('GetList must check for a missing product_id before casting it (#901)');
 }
