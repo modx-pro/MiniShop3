@@ -151,22 +151,6 @@ switch ($modx->event->name) {
         $modx->controller->addLexiconTopic('minishop3:default');
         $modx->regClientStartupScript($ms3->config['jsUrl'] . 'mgr/misc/ms3.manager.js');
 
-        // #930: a temporary legacy signing key was saved on upgrade from a
-        // site_id-signed installation. Keep the notice until it is cleared.
-        if (trim((string) $modx->getOption('ms3_payment_secret_legacy', null, '')) !== '') {
-            $legacyMessage = $modx->lexicon('ms3_payment_secret_legacy_warning');
-            $legacyMessage = is_string($legacyMessage) && $legacyMessage !== 'ms3_payment_secret_legacy_warning'
-                ? $legacyMessage
-                : 'MiniShop3: clear ms3_payment_secret_legacy after pending payments are completed.';
-            $modx->regClientHTMLBlock(
-                '<div style="position:fixed;top:0;left:0;right:0;z-index:99998;padding:10px 20px;'
-                . 'background:#fff3cd;border-bottom:2px solid #dc3545;color:#664d03;'
-                . 'font:14px/1.4 sans-serif;">'
-                . htmlspecialchars($legacyMessage, ENT_QUOTES, 'UTF-8')
-                . '</div>'
-            );
-        }
-
         $syncEnabled = (bool)$modx->getOption('ms3_customer_sync_enabled', null, false);
         if ($syncEnabled) {
             $modx->lexicon->load('minishop3:customer');

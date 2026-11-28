@@ -11,7 +11,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * #930: order hashes must never be signed with site_id when the configured
- * secret is empty, and legacy hashes stay verifiable during the transition.
+ * secret is empty, and site_id is never accepted as a verification key.
  */
 final class PaymentOrderHashTest extends TestCase
 {
@@ -62,33 +62,31 @@ final class PaymentOrderHashTest extends TestCase
         $provider->getOrderHash($this->order());
     }
 
-    public function testVerifyAcceptsCurrentAndLegacyHashes(): void
+    public function testVerifyAcceptsOnlyTheConfiguredSecret(): void
     {
         $order = $this->order();
         $data = '42|ORD-1|100.50|2026-01-01 00:00:00';
-        $provider = $this->provider('unit-secret', 'legacy-secret');
+        $provider = $this->provider('unit-secret');
 
         self::assertTrue($provider->verifyOrderHash($order, hash_hmac('sha256', $data, 'unit-secret')));
-        self::assertTrue($provider->verifyOrderHash($order, hash_hmac('sha256', $data, 'legacy-secret')));
         self::assertFalse($provider->verifyOrderHash($order, hash_hmac('sha256', $data, 'site-id-must-never-sign-orders')));
         self::assertFalse($provider->verifyOrderHash($order, 'deadbeef'));
     }
 
-    public function testVerifyIgnoresLegacyWhenItIsCleared(): void
+    public function testVerifyFailsClosedWhenSecretIsEmpty(): void
     {
         $order = $this->order();
         $data = '42|ORD-1|100.50|2026-01-01 00:00:00';
-        $provider = $this->provider('unit-secret', '');
+        $provider = $this->provider('');
 
-        self::assertFalse($provider->verifyOrderHash($order, hash_hmac('sha256', $data, 'legacy-secret')));
+        self::assertFalse($provider->verifyOrderHash($order, hash_hmac('sha256', $data, 'site-id-must-never-sign-orders')));
     }
 
-    private function provider(string $secret, string $legacy = ''): Payment
+    private function provider(string $secret): Payment
     {
         $modx = new modX();
         $modx->optionOverrides = [
             'ms3_payment_secret' => $secret,
-            'ms3_payment_secret_legacy' => $legacy,
             'site_id' => 'site-id-must-never-sign-orders',
         ];
 

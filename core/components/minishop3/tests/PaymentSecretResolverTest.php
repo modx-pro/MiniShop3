@@ -2,7 +2,7 @@
 
 /**
  * Behavioral guard for #930: the upgrade resolver must generate a random
- * payment secret, remember the legacy site_id key and refresh the settings cache.
+ * payment secret without ever using site_id, and refresh the settings cache.
  *
  * Standalone smoke test: php tests/PaymentSecretResolverTest.php
  */
@@ -47,9 +47,11 @@ namespace MODX\Revolution {
             $this->fields[$key] = $value;
         }
 
+        public bool $saveResult = true;
+
         public function save(): bool
         {
-            return true;
+            return $this->saveResult;
         }
     }
 
@@ -68,7 +70,7 @@ namespace MODX\Revolution {
         public array $created = [];
 
         /** @var array<string, mixed> */
-        public array $options = ['site_id' => 'site-id-legacy-key'];
+        public array $options = ['site_id' => 'public-site-id'];
 
         public object $lexicon;
         public object $cacheManager;
@@ -83,9 +85,13 @@ namespace MODX\Revolution {
             $this->cacheManager = new class {
                 public int $refreshes = 0;
 
+                /** @var list<array<string, mixed>> */
+                public array $targets = [];
+
                 public function refresh(array $targets): void
                 {
                     $this->refreshes++;
+                    $this->targets[] = $targets;
                 }
             };
         }
@@ -176,7 +182,7 @@ namespace {
         require $resolver;
     };
 
-    // Upgrade from an empty secret: random key + legacy site_id + cache refresh.
+    // Upgrade from an empty secret: random key and settings cache refresh.
     $modx = new modX();
     $modx->settings['ms3_payment_secret'] = new modSystemSetting(['value' => '']);
     $run($modx, xPDOTransport::ACTION_UPGRADE);
@@ -185,22 +191,32 @@ namespace {
     if (preg_match('/^[a-f0-9]{64}$/', $secret) !== 1) {
         $fail('Resolver must generate a 64-hex payment secret (#930)');
     }
-    if (((($find($modx, 'ms3_payment_secret_legacy'))?->get('value') ?? '')) !== 'site-id-legacy-key') {
-        $fail('Upgrade must keep the old site_id key as legacy verification secret (#930)');
+    if ($modx->cacheManager->refreshes < 1
+        || !isset($modx->cacheManager->targets[0]['system_settings'])
+        || $modx->options['ms3_payment_secret'] !== $secret) {
+        $fail('Resolver must refresh the system_settings partition and setOption() after generating the secret (#930)');
     }
-    if ($modx->cacheManager->refreshes < 1 || $modx->options['ms3_payment_secret'] !== $secret) {
-        $fail('Resolver must refresh settings cache and setOption() after generating the secret (#930)');
+    if ($find($modx, 'ms3_payment_secret_legacy') !== null) {
+        $fail('site_id must never be saved as a verification secret (#930)');
     }
 
-    // Fresh install: no legacy key, but a random secret is still generated.
+    // Fresh install: a random secret is generated too.
     $fresh = new modX();
     $fresh->settings['ms3_payment_secret'] = new modSystemSetting(['value' => '']);
     $run($fresh, xPDOTransport::ACTION_INSTALL);
     if (preg_match('/^[a-f0-9]{64}$/', (string) $fresh->settings['ms3_payment_secret']->get('value')) !== 1) {
         $fail('Install must also generate a payment secret (#930)');
     }
-    if (isset($fresh->settings['ms3_payment_secret_legacy'])) {
-        $fail('Fresh install must not create a legacy signing key (#930)');
+
+    // A failed save leaves the secret empty (signing fails closed) and does not
+    // pretend the cache was refreshed.
+    $failed = new modX();
+    $failed->settings['ms3_payment_secret'] = new modSystemSetting(['value' => '']);
+    $failed->settings['ms3_payment_secret']->saveResult = false;
+    $run($failed, xPDOTransport::ACTION_INSTALL);
+    if ($failed->cacheManager->refreshes !== 0
+        || isset($failed->options['ms3_payment_secret'])) {
+        $fail('Failed save must not activate an empty secret or refresh the cache (#930)');
     }
 
     // A configured secret is preserved, including on upgrade.

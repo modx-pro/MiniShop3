@@ -40,11 +40,16 @@ use MODX\Revolution\modX;
  *         $client = new \YooKassa\Client();
  *         $client->setAuth($this->shopId, $this->secretKey);
  *
+ *         try {
+ *             $orderHash = $this->getOrderHash($order);
+ *         } catch (\RuntimeException $e) {
+ *             return $this->error('Payment signing is unavailable');
+ *         }
  *         $payment = $client->createPayment([
  *             'amount' => ['value' => $order->get('cost'), 'currency' => 'RUB'],
  *             'confirmation' => ['type' => 'redirect', 'return_url' => '...'],
  *             'description' => "Order #{$order->get('num')}",
- *             'metadata' => ['order_hash' => $this->getOrderHash($order)],
+ *             'metadata' => ['order_hash' => $orderHash],
  *         ]);
  *
  *         return $this->success('', [
@@ -58,8 +63,8 @@ use MODX\Revolution\modX;
  *         $json = file_get_contents('php://input');
  *         $data = json_decode($json, true);
  *
- *         // Verify order hash
- *         if (!hash_equals($this->getOrderHash($order), $data['metadata']['order_hash'])) {
+ *         // Verify order hash with the configured secret (fail closed)
+ *         if (!$this->verifyOrderHash($order, $data['metadata']['order_hash'] ?? '')) {
  *             return $this->error('Invalid order hash');
  *         }
  *
@@ -211,22 +216,15 @@ abstract class Payment implements PaymentProviderInterface
     /**
      * Verify an order hash from a provider callback (#930).
      *
-     * Accepts the current secret and, while it is configured, the legacy key
-     * saved during upgrade from a site_id-signed installation. Clear
-     * ms3_payment_secret_legacy once pending orders are complete.
+     * Only the configured secret is accepted: site_id is public and must never
+     * become a verification key. A missing secret fails closed.
      */
     public function verifyOrderHash(msOrder $order, string $hash): bool
     {
-        $data = self::orderHashData($order);
-
         $secret = trim((string) $this->modx->getOption('ms3_payment_secret', null, ''));
-        if ($secret !== '' && hash_equals(hash_hmac('sha256', $data, $secret), $hash)) {
-            return true;
-        }
 
-        $legacy = trim((string) $this->modx->getOption('ms3_payment_secret_legacy', null, ''));
-
-        return $legacy !== '' && hash_equals(hash_hmac('sha256', $data, $legacy), $hash);
+        return $secret !== ''
+            && hash_equals(hash_hmac('sha256', self::orderHashData($order), $secret), $hash);
     }
 
     /**

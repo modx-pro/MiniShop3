@@ -10,8 +10,9 @@ use MiniShop3\Model\msPayment;
  *
  * Defines contract for all payment providers (YooKassa, Stripe, PayPal, etc.)
  *
- * Providers extending {@see \MiniShop3\Controllers\Payment\Payment} may use
- * its `verifyOrderHash()` helper to accept the current and legacy keys (#930).
+ * Providers extending {@see \MiniShop3\Controllers\Payment\Payment} should use
+ * its `verifyOrderHash()` helper to verify hashes with the configured secret
+ * and fail closed when it is empty (#930).
  *
  * @package MiniShop3\Controllers\Payment
  */

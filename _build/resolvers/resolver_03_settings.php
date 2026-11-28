@@ -86,35 +86,15 @@ if ($transport->xpdo) {
                 $secretSetting = $modx->newObject(modSystemSetting::class);
                 $secretSetting->fromArray([
                     'key' => 'ms3_payment_secret',
-                    'namespace' => 'minishop3',
+                    'namespace' => 'MiniShop3',
                     'area' => 'ms3_security',
                     'xtype' => 'textfield',
                 ], '', true, true);
             }
 
             if (trim((string) $secretSetting->get('value')) === '') {
-                // Before the fix the effective key was site_id. Keep it as a
-                // legacy verification key so pending callbacks still validate;
-                // admins clear it from the manager notice (#930).
-                if ($options[xPDOTransport::PACKAGE_ACTION] === xPDOTransport::ACTION_UPGRADE) {
-                    $legacyValue = trim((string) $modx->getOption('site_id', null, ''));
-                    if ($legacyValue !== '') {
-                        $legacySetting = $modx->getObject(modSystemSetting::class, ['key' => 'ms3_payment_secret_legacy']);
-                        if ($legacySetting === null) {
-                            $legacySetting = $modx->newObject(modSystemSetting::class);
-                            $legacySetting->fromArray([
-                                'key' => 'ms3_payment_secret_legacy',
-                                'namespace' => 'minishop3',
-                                'area' => 'ms3_security',
-                                'xtype' => 'textfield',
-                            ], '', true, true);
-                        }
-                        $legacySetting->set('value', $legacyValue);
-                        $legacySetting->save();
-                        $modx->setOption('ms3_payment_secret_legacy', $legacyValue);
-                    }
-                }
-
+                // site_id is public and must never be used as a signing key
+                // (#930). A random per-install secret fails closed on forging.
                 $secret = bin2hex(random_bytes(32));
                 $secretSetting->set('value', $secret);
                 if ($secretSetting->save()) {
@@ -124,7 +104,7 @@ if ($transport->xpdo) {
                     $modx->cacheManager->refresh(['system_settings' => []]);
                     $modx->log(modX::LOG_LEVEL_INFO, '[MiniShop3] Generated ms3_payment_secret (#930).');
                 } else {
-                    $modx->log(modX::LOG_LEVEL_ERROR, '[MiniShop3] Failed to generate ms3_payment_secret (#930).');
+                    $modx->log(modX::LOG_LEVEL_ERROR, '[MiniShop3] Failed to generate ms3_payment_secret (#930); signing is disabled.');
                 }
             }
 
