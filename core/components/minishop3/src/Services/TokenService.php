@@ -253,7 +253,7 @@ class TokenService
         if (!$saved) {
             // Some drivers report duplicate keys via errorInfo() instead of
             // throwing; the UNIQUE index on token_hash arbitrates either way.
-            $errorInfo = method_exists($this->modx, 'errorInfo') ? $this->modx->errorInfo() : null;
+            $errorInfo = self::errorInfo($this->modx);
             if (!$this->isDuplicateTokenHashError($errorInfo)) {
                 $this->modx->log(
                     modX::LOG_LEVEL_ERROR,
@@ -303,6 +303,15 @@ class TokenService
      * Whether a failed insert is a UNIQUE(token_hash) collision from a racing
      * first call. Other save failures must stay failures.
      */
+    /**
+     * Read xPDO errorInfo when available. The untyped parameter keeps the
+     * runtime guard meaningful for lightweight modX doubles in tests (#1004 CI).
+     */
+    private static function errorInfo(object $modx): mixed
+    {
+        return method_exists($modx, 'errorInfo') ? $modx->errorInfo() : null;
+    }
+
     private function isDuplicateTokenHashError(mixed $error): bool
     {
         $message = match (true) {
