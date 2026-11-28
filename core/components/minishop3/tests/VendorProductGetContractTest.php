@@ -29,8 +29,16 @@ $assertTrue(
     'msProduct::get uses strict vendor prefix for the vendor lookup'
 );
 $assertTrue(
-    str_contains($source, 'Real product data columns (for example the vendor_id foreign key)'),
-    'msProduct::get reads real product data columns before the vendor lookup'
+    str_contains($source, 'array_key_exists($k, $this->loadData()->_fields)'),
+    'null product data columns must still be found before the vendor lookup'
+);
+$dataPos = strpos($source, 'array_key_exists($k, $this->loadData()->_fields)');
+$optionPos = strpos($source, 'in_array($k, $this->loadData()->getOptionKeys())');
+$vendorPos = strpos($source, "strpos(\$k, 'vendor_') === 0");
+$assertTrue(
+    $dataPos !== false && $optionPos !== false && $vendorPos !== false
+    && $dataPos < $optionPos && $optionPos < $vendorPos,
+    'get() precedence must be data -> options -> vendor card'
 );
 $assertTrue(
     str_contains($source, 'in_array($k, $this->loadData()->getOptionKeys())'),
@@ -39,6 +47,11 @@ $assertTrue(
 $assertTrue(
     str_contains($source, 'unset($vendorFields[$keyPrefix . \'vendor_id\'])'),
     'msProduct::toArray drops the vendor PK so it cannot overwrite the product vendor_id FK'
+);
+$vendorMergePos = strpos($source, "\$vendorFields,\n            \$this->loadOptions()");
+$assertTrue(
+    $vendorMergePos !== false,
+    'toArray() must merge vendor fields before options to match get() precedence'
 );
 
 fwrite(STDOUT, "OK VendorProductGetContractTest\n");

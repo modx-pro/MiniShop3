@@ -178,7 +178,7 @@ class msProduct extends modResource
             return parent::get($k, $format, $formatTemplate);
         }
 
-        if (isset($this->loadData()->_fields[$k])) {
+        if (is_array($this->loadData()->_fields) && array_key_exists($k, $this->loadData()->_fields)) {
             // Real product data columns (for example the vendor_id foreign key) must be read from
             // the product data itself and must not be captured by the vendor-prefixed lookup.
             return $this->loadData()->get($k, $format, $formatTemplate);
@@ -223,15 +223,16 @@ class msProduct extends modResource
     public function toArray($keyPrefix = '', $rawValues = false, $excludeLazy = false, $includeRelated = false)
     {
         $original = parent::toArray($keyPrefix, $rawValues, $excludeLazy, $includeRelated);
-        $additional = array_merge(
-            $this->loadData()->toArray($keyPrefix, $rawValues, $excludeLazy, $includeRelated),
-            $this->loadOptions()
-        );
         $vendorFields = $this->loadVendor()->toArray($keyPrefix . 'vendor_', $rawValues, $excludeLazy, $includeRelated);
         // The vendor card exposes its own PK under the vendor_ prefix; it must not overwrite
         // the product data vendor_id foreign key.
         unset($vendorFields[$keyPrefix . 'vendor_id']);
-        $additional = array_merge($additional, $vendorFields);
+        // Match get(): product data, then vendor card, then options (options win).
+        $additional = array_merge(
+            $this->loadData()->toArray($keyPrefix, $rawValues, $excludeLazy, $includeRelated),
+            $vendorFields,
+            $this->loadOptions()
+        );
         $intersect = array_keys(array_intersect_key($original, $additional));
         foreach ($intersect as $key) {
             unset($additional[$key]);
