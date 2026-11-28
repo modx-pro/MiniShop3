@@ -71,6 +71,27 @@ final class PaymentServiceSendAttemptTest extends TestCase
         self::assertSame('KZT', $row['currency']);
     }
 
+    public function testEmptyConfiguredCurrencyFallsBackToRub(): void
+    {
+        $store = new InMemoryPaymentAttemptStore();
+        $lifecycle = new PaymentLifecycleService($store, new modX(), new CallbackOrderStatusChanger(static fn (int $orderId, int $statusId): bool => true));
+        $service = new PaymentService($this->modxWithLifecycle($lifecycle, ['ms3_currency_code' => '']));
+        $order = new StubMsOrder(['id' => 312, 'cost' => 10, 'payment_id' => 9]);
+        $payment = new StubMsPayment(['id' => 9, 'class' => 'AsyncPay']);
+
+        $service->sendToPaymentGateway($payment, $this->sender([
+            'success' => true,
+            'data' => [
+                'external_id' => 'gw-312',
+                'payment_link' => 'https://pay.example/312',
+            ],
+        ]), $order);
+
+        $row = $store->findByExternalId('AsyncPay', 'gw-312', 9);
+        self::assertNotNull($row);
+        self::assertSame('RUB', $row['currency']);
+    }
+
     public function testSendWithoutExternalIdDoesNotInitiate(): void
     {
         $store = new InMemoryPaymentAttemptStore();

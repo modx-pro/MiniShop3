@@ -1,4 +1,4 @@
-{set $currency_code = 'ms3_currency_code' | option}
+{set $currency_code = 'ms3_currency_code' | option | default : 'RUB'}
 <div class="col-12 col-sm-6 col-md-4 col-lg-3 mb-4 ms3-product-card" data-product-id="{$id}" data-ms3-product-card>
     <div class="card h-100 border-0 shadow-sm product-card" itemtype="http://schema.org/Product" itemscope>
         <meta itemprop="description" content="{($description ?: $pagetitle) | e}">
