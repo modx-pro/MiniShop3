@@ -10,6 +10,10 @@ use MiniShop3\Model\msPayment;
  *
  * Defines contract for all payment providers (YooKassa, Stripe, PayPal, etc.)
  *
+ * Providers extending {@see \MiniShop3\Controllers\Payment\Payment} should use
+ * its `verifyOrderHash()` helper to verify hashes with the configured secret
+ * and fail closed when it is empty (#930).
+ *
  * @package MiniShop3\Controllers\Payment
  */
 interface PaymentProviderInterface
@@ -60,6 +64,7 @@ interface PaymentProviderInterface
      *
      * @param msOrder $order Order to hash
      * @return string Order hash
+     * @throws \RuntimeException when ms3_payment_secret is empty
      */
     public function getOrderHash(msOrder $order): string;
 }

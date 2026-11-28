@@ -40,11 +40,16 @@ use MODX\Revolution\modX;
  *         $client = new \YooKassa\Client();
  *         $client->setAuth($this->shopId, $this->secretKey);
  *
+ *         try {
+ *             $orderHash = $this->getOrderHash($order);
+ *         } catch (\RuntimeException $e) {
+ *             return $this->error('Payment signing is unavailable');
+ *         }
  *         $payment = $client->createPayment([
  *             'amount' => ['value' => $order->get('cost'), 'currency' => 'RUB'],
  *             'confirmation' => ['type' => 'redirect', 'return_url' => '...'],
  *             'description' => "Order #{$order->get('num')}",
- *             'metadata' => ['order_hash' => $this->getOrderHash($order)],
+ *             'metadata' => ['order_hash' => $orderHash],
  *         ]);
  *
  *         return $this->success('', [
@@ -58,8 +63,8 @@ use MODX\Revolution\modX;
  *         $json = file_get_contents('php://input');
  *         $data = json_decode($json, true);
  *
- *         // Verify order hash
- *         if (!hash_equals($this->getOrderHash($order), $data['metadata']['order_hash'])) {
+ *         // Verify order hash with the configured secret (fail closed)
+ *         if (!$this->verifyOrderHash($order, $data['metadata']['order_hash'] ?? '')) {
  *             return $this->error('Invalid order hash');
  *         }
  *
@@ -186,35 +191,53 @@ abstract class Payment implements PaymentProviderInterface
      * Used to verify data authenticity when processing callback from payment system.
      * Uses secure HMAC-SHA256 algorithm with secret key.
      *
-     * System setting ms3_payment_secret must be configured.
-     * If not set, site_id will be used as fallback.
+     * System setting ms3_payment_secret must be configured. An empty secret
+     * fails closed: site_id is not a cryptographic secret and must never be
+     * used to sign orders (#930). Install/upgrade generates a random secret.
      *
      * @param msOrder $order Order to hash
      * @return string Order hash (64 hex characters)
+     * @throws \RuntimeException when ms3_payment_secret is empty
      */
     public function getOrderHash(msOrder $order): string
     {
-        $secret = $this->modx->getOption('ms3_payment_secret', null, '');
+        $secret = trim((string) $this->modx->getOption('ms3_payment_secret', null, ''));
 
-        if (empty($secret)) {
-            $secret = $this->modx->getOption('site_id');
-            $this->modx->log(
-                modX::LOG_LEVEL_WARN,
-                "[Payment] ms3_payment_secret not set, using site_id as fallback. Please set ms3_payment_secret for better security."
+        if ($secret === '') {
+            throw new \RuntimeException(
+                '[Payment] ms3_payment_secret is empty; order hash generation is disabled (#930).'
             );
         }
 
-        // Use | as separator to prevent collisions
-        // (avoid situation when "123" + "456" == "12" + "3456")
-        $data = implode('|', [
+        // HMAC-SHA256 - secure algorithm with secret key
+        return hash_hmac('sha256', self::orderHashData($order), $secret);
+    }
+
+    /**
+     * Verify an order hash from a provider callback (#930).
+     *
+     * Only the configured secret is accepted: site_id is public and must never
+     * become a verification key. A missing secret fails closed.
+     */
+    public function verifyOrderHash(msOrder $order, string $hash): bool
+    {
+        $secret = trim((string) $this->modx->getOption('ms3_payment_secret', null, ''));
+
+        return $secret !== ''
+            && hash_equals(hash_hmac('sha256', self::orderHashData($order), $secret), $hash);
+    }
+
+    /**
+     * Stable `|`-separated payload: prevents "123"+"456" from colliding with "12"+"3456".
+     */
+    private static function orderHashData(msOrder $order): string
+    {
+        return implode('|', [
             $order->get('id'),
             $order->get('num'),
             $order->get('cost'),
-            $order->get('createdon')
+            $order->get('createdon'),
         ]);
-
-        // HMAC-SHA256 - secure algorithm with secret key
-        return hash_hmac('sha256', $data, $secret);
     }
 
     /**

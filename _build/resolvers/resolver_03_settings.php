@@ -78,6 +78,36 @@ if ($transport->xpdo) {
                 }
             }
 
+            // #930: an empty payment secret used to fall back to site_id when
+            // signing orders. Generate a per-install secret instead so a
+            // default install never produces a weak, shared signature key.
+            $secretSetting = $modx->getObject(modSystemSetting::class, ['key' => 'ms3_payment_secret']);
+            if ($secretSetting === null) {
+                $secretSetting = $modx->newObject(modSystemSetting::class);
+                $secretSetting->fromArray([
+                    'key' => 'ms3_payment_secret',
+                    'namespace' => 'MiniShop3',
+                    'area' => 'ms3_security',
+                    'xtype' => 'textfield',
+                ], '', true, true);
+            }
+
+            if (trim((string) $secretSetting->get('value')) === '') {
+                // site_id is public and must never be used as a signing key
+                // (#930). A random per-install secret fails closed on forging.
+                $secret = bin2hex(random_bytes(32));
+                $secretSetting->set('value', $secret);
+                if ($secretSetting->save()) {
+                    $modx->setOption('ms3_payment_secret', $secret);
+                    // setOption() only touches in-memory config; refresh the
+                    // stored settings cache so later requests see the secret.
+                    $modx->cacheManager->refresh(['system_settings' => []]);
+                    $modx->log(modX::LOG_LEVEL_INFO, '[MiniShop3] Generated ms3_payment_secret (#930).');
+                } else {
+                    $modx->log(modX::LOG_LEVEL_ERROR, '[MiniShop3] Failed to generate ms3_payment_secret (#930); signing is disabled.');
+                }
+            }
+
             $setting = $modx->getObject(modSystemSetting::class, ['key' => 'ms3_order_address_fields']);
             if ($setting) {
                 $fields = explode(',', $setting->get('value'));
