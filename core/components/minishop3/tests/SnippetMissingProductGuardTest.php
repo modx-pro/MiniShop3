@@ -14,10 +14,50 @@ namespace MiniShop3\Model {
     class msProduct
     {
         public $id;
+        public array $options = [];
 
         public function __construct(int $id = 0)
         {
             $this->id = $id;
+        }
+
+        public function get($key, $format = null, $formatTemplate = null)
+        {
+            return $key === 'id' ? $this->id : null;
+        }
+
+        public function &getOne($alias, $criteria = null, $cacheFlag = true)
+        {
+            $none = null;
+
+            return $none;
+        }
+
+        public function loadOptions(): array
+        {
+            return [];
+        }
+
+        public function loadData()
+        {
+            return new class {
+                public array $_fields = [];
+
+                public function getOptionKeys(): array
+                {
+                    return [];
+                }
+
+                public function get($k, $format = null, $formatTemplate = null)
+                {
+                    return null;
+                }
+            };
+        }
+
+        public function toArray($key = '', $format = ''): array
+        {
+            return [];
         }
     }
 }
@@ -25,8 +65,34 @@ namespace MiniShop3\Model {
 namespace MiniShop3 {
     class MiniShop3
     {
+        public $options;
+
+        public function __construct()
+        {
+            $this->options = new class {
+                public function sortOptionValues($options, $sort = null)
+                {
+                    return $options;
+                }
+            };
+        }
+
         public function initialize(string $context): void
         {
+        }
+    }
+}
+
+namespace MiniShop3\Utils {
+    final class SnippetProductResolver
+    {
+        public static function resolveId($product): int
+        {
+            if (is_object($product)) {
+                return method_exists($product, 'get') ? (int) $product->get('id') : 0;
+            }
+
+            return is_scalar($product) ? (int) $product : 0;
         }
     }
 }
@@ -90,6 +156,18 @@ namespace MODX\Revolution {
                 public function get(string $key): object
                 {
                     return new class {
+                        public $options;
+
+                        public function __construct()
+                        {
+                            $this->options = new class {
+                                public function sortOptionValues($options, $sort = null)
+                                {
+                                    return $options;
+                                }
+                            };
+                        }
+
                         public function initialize(string $context): void
                         {
                         }
@@ -98,9 +176,18 @@ namespace MODX\Revolution {
                         {
                         }
 
+                        public function setConfig(array $config, $merge = false): void
+                        {
+                        }
+
                         public function sortOptionValues($options, $sort = null)
                         {
                             return $options;
+                        }
+
+                        public function run(): array
+                        {
+                            return [];
                         }
 
                         public function getChunk($tpl, array $props = []): string
@@ -122,6 +209,11 @@ namespace MODX\Revolution {
             $this->lookups[] = [$class, $criteria];
 
             return null;
+        }
+
+        public function getSelectColumns($class, $alias = '', $prefix = '', $exclude = [], $include = false)
+        {
+            return 'col';
         }
 
         public function log($level, string $message): void
@@ -150,15 +242,15 @@ namespace {
         }
     };
 
-    set_error_handler(static function (int $errno, string $errstr): bool {
-        throw new \ErrorException($errstr, 0, $errno);
+    set_error_handler(static function (int $errno, string $errstr, string $errfile = '', int $errline = 0): bool {
+        throw new \ErrorException($errstr . ' @ ' . basename($errfile) . ':' . $errline, 0, $errno);
     });
 
     /** @return array{0: mixed, 1: \MODX\Revolution\modX} */
     $runSnippet = static function (string $snippet, $resource, $product) use ($component, $fail): array {
         $modx = new \MODX\Revolution\modX();
         $modx->resource = $resource;
-        $scriptProperties = [];
+        $scriptProperties = ['sortOptionValues' => '', 'return' => 'data'];
         $input = null;
 
         try {
@@ -208,9 +300,10 @@ namespace {
             new \MiniShop3\Model\msProduct(5),
             new \MiniShop3\Model\msProduct(999999)
         );
+        // An already loaded msProduct is used directly; no redundant lookup (#858 review).
         $assertTrue(
-            $modx->lookups !== [] && $modx->lookups[0][1] === ['id' => 999999],
-            $snippet . ' accepts an object product by its id'
+            $modx->lookups === [],
+            $snippet . ' accepts an object product without re-fetching it'
         );
 
         // The current resource is not a product: no fatal on its id either.

@@ -42,7 +42,10 @@ $pdoFetch->addTime('pdoTools loaded.');
 // Don't set default parents when using link parameter (linked products can be anywhere)
 $link = $scriptProperties['link'] ?? null;
 if (empty($link) && (!isset($parents) || $parents === '')) {
-    $scriptProperties['parents'] = $modx->resource->id;
+    // The snippet may be called outside a resource context (#858).
+    $scriptProperties['parents'] = is_object($modx->resource ?? null)
+        ? \MiniShop3\Utils\SnippetProductResolver::resolveId($modx->resource)
+        : 0;
 }
 // Disable parents filtering when using link
 if (!empty($link)) {
