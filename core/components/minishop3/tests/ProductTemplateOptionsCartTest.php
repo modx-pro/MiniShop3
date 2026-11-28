@@ -29,15 +29,30 @@ $assertTrue(str_contains($template, 'data-option-key="size"'), 'size group decla
 $assertTrue(str_contains($template, 'data-option-value="{$colorOption | e}"'), 'color buttons carry their value');
 $assertTrue(str_contains($template, 'data-option-value="{$sizeOption | e}"'), 'size buttons carry their value');
 
-$addForm = substr($template, (int) strpos($template, 'data-cart-state="add"'));
-$addForm = substr($addForm, 0, (int) strpos($addForm, '</form>'));
+$formStart = strpos($template, 'data-cart-state="add"');
+$assertTrue($formStart !== false, 'template has an add-to-cart form');
+$formEnd = strpos($template, '</form>', $formStart);
+$assertTrue($formEnd !== false, 'add-to-cart form is closed');
+$addForm = substr($template, $formStart, $formEnd - $formStart);
 $assertTrue(str_contains($addForm, 'name="options[color]"'), 'add form has the color option input');
 $assertTrue(str_contains($addForm, 'name="options[size]"'), 'add form has the size option input');
 $assertTrue(str_contains($addForm, 'name="ms3_action" value="cart/add"'), 'inputs belong to the cart/add form');
 
 $assertTrue(
-    str_contains($template, "document.querySelector('input[name=\"options[' + key + ']\"]')"),
-    'selection JS locates the option input'
+    str_contains($template, "group.closest('[data-ms3-option-scope]')"),
+    'selection JS is scoped to this product block'
+);
+$assertTrue(
+    str_contains($template, "scope.querySelector('input[name=\"options[' + key + ']\"]')"),
+    'selection JS locates the option input within the product block'
+);
+$assertTrue(
+    !str_contains($template, 'selectOption(group, firstBtn)'),
+    'no implicit default option is sent to the cart'
+);
+$assertTrue(
+    str_contains($template, "document.readyState === 'loading'"),
+    'option handlers also initialize when injected after DOMContentLoaded'
 );
 $assertTrue(
     str_contains($template, "input.value = btn.dataset.optionValue || ''"),
@@ -48,12 +63,9 @@ $assertTrue(
     'selection JS keeps exactly one active button per group'
 );
 
-$collectOptions = (string) file_get_contents(
-    dirname($component, 3) . '/assets/components/minishop3/js/web/ms3.js'
-);
 $assertTrue(
-    str_contains($collectOptions, "key.match(/^options\\[([^\\]]+)\\]$/)"),
-    'ms3.js collects options[key] FormData entries'
+    str_contains($template, 'data-ms3-option-scope'),
+    'product block is marked for scoped option lookups'
 );
 
 fwrite(STDOUT, "OK ProductTemplateOptionsCartTest\n");

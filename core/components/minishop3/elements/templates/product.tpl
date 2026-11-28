@@ -24,7 +24,7 @@
 
                 {* Информация о товаре *}
                 <div class="col-lg-6">
-                    <div class="product-info">
+                    <div class="product-info" data-ms3-option-scope>
                         {* Производитель *}
                         {if $vendor_name?}
                             <div class="text-muted text-uppercase mb-2 product-vendor-name">
@@ -114,7 +114,7 @@
                                             {foreach $_modx->resource.color as $colorOption}
                                                 <button type="button" class="btn btn-outline-secondary btn-sm option-btn"
                                                         data-option-value="{$colorOption | e}">
-                                                    {$colorOption}
+                                                    {$colorOption | e}
                                                 </button>
                                             {/foreach}
                                         </div>
@@ -129,7 +129,7 @@
                                             {foreach $_modx->resource.size as $sizeOption}
                                                 <button type="button" class="btn btn-outline-secondary btn-sm option-btn"
                                                         data-option-value="{$sizeOption | e}">
-                                                    {$sizeOption}
+                                                    {$sizeOption | e}
                                                 </button>
                                             {/foreach}
                                         </div>
@@ -365,30 +365,36 @@
 
     {* JavaScript для выбора опций *}
     <script>
-        document.addEventListener('DOMContentLoaded', function() {
-            // Keep the add-to-cart form in sync with the selected options.
+        function initProductOptions() {
+            // Keep this product's add-to-cart form in sync with its options.
+            // The lookup is scoped: other product cards may render the same
+            // option keys, and a document-wide query would fill the wrong form.
             function selectOption(group, btn) {
                 group.querySelectorAll('.option-btn').forEach(b => {
                     b.classList.toggle('active', b === btn);
                 });
                 const key = group.dataset.optionKey;
-                const input = document.querySelector('input[name="options[' + key + ']"]');
+                const scope = group.closest('[data-ms3-option-scope]') || document;
+                const input = scope.querySelector('input[name="options[' + key + ']"]');
                 if (input) {
                     input.value = btn.dataset.optionValue || '';
                 }
             }
 
-            document.querySelectorAll('.option-group[data-option-key]').forEach(group => {
+            document.querySelectorAll('[data-ms3-option-scope] .option-group[data-option-key]').forEach(group => {
                 group.querySelectorAll('.option-btn').forEach(btn => {
                     btn.addEventListener('click', () => selectOption(group, btn));
                 });
-
-                // Preserve the demo's default selection and send it to the cart as well.
-                const firstBtn = group.querySelector('.option-btn.active') || group.querySelector('.option-btn');
-                if (firstBtn) {
-                    selectOption(group, firstBtn);
-                }
+                // No implicit default: a value is sent only when the shopper
+                // actually picks an option (#815 review).
             });
-        });
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initProductOptions);
+        } else {
+            // Template injected after DOMContentLoaded (quick view / AJAX).
+            initProductOptions();
+        }
     </script>
 {/block}
