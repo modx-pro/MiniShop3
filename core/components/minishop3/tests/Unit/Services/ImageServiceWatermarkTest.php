@@ -427,7 +427,9 @@ final class ImageServiceWatermarkTest extends TestCase
 
         self::assertNotNull($plain);
         self::assertNotNull($marked);
-        self::assertSame($plain, $marked);
+        // PNG output contains a tIME chunk: two renders a second apart are
+        // byte-different even when the image is identical (#1043 CI).
+        self::assertSame($this->withoutTimeChunk($plain), $this->withoutTimeChunk($marked));
         $errors = $this->errorMessages();
         self::assertNotEmpty($errors);
         self::assertStringContainsString('Watermark font not found', $errors[0]);
@@ -584,6 +586,33 @@ final class ImageServiceWatermarkTest extends TestCase
         imagefilledrectangle($im, $inset, $inset, $width - $inset, $height - $inset, $blue);
         self::assertTrue(imagepng($im, $path));
         imagedestroy($im);
+    }
+
+    /** Drop the timestamp chunk so byte comparison is deterministic. */
+    private function withoutTimeChunk(string $png): string
+    {
+        $result = substr($png, 0, 8);
+        $offset = 8;
+        $length = strlen($png);
+        while ($offset + 12 <= $length) {
+            $size = unpack('N', substr($png, $offset, 4));
+            self::assertIsArray($size);
+            $chunkLength = (int) $size[1];
+            $type = substr($png, $offset + 4, 4);
+            $end = $offset + 12 + $chunkLength;
+            if ($end > $length) {
+                break;
+            }
+            if ($type !== 'tIME') {
+                $result .= substr($png, $offset, 12 + $chunkLength);
+            }
+            $offset = $end;
+            if ($type === 'IEND') {
+                break;
+            }
+        }
+
+        return $result;
     }
 
     private function writeWatermarkWithClearHalf(string $path, int $width, int $height): void
