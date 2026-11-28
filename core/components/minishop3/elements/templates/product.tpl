@@ -346,7 +346,7 @@
                         'parents' => $_modx->resource.parent,
                         'resources' => '-' ~ $_modx->resource.id,
                         'limit' => 4,
-                        'withCurrency' => 0
+                        'withCurrency' => 1
                     ]}
                 </div>
             </div>

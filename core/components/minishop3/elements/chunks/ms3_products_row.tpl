@@ -137,11 +137,11 @@
                     <div>
                         {if $old_price_formatted}
                             <div class="text-decoration-line-through text-muted small mb-1 product-old-price">
-                                {$old_price_formatted}
+                                {$old_price_formatted | e}
                             </div>
                         {/if}
                         <div class="fw-bold text-primary product-price">
-                            {$price_formatted}
+                            {$price_formatted | e}
                         </div>
                     </div>
                 </div>

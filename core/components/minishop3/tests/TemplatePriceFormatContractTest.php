@@ -47,8 +47,18 @@ $assertTrue(
 );
 
 $chunk = (string) file_get_contents($elements . '/chunks/ms3_products_row.tpl');
-$assertTrue(str_contains($chunk, '{$price_formatted}'), 'row chunk displays the formatted price');
-$assertTrue(str_contains($chunk, '{$old_price_formatted}'), 'row chunk displays the formatted old price');
+$assertTrue(
+    (bool) preg_match('/\{\$price_formatted(?:\s*\|\s*e)?\}/', $chunk),
+    'row chunk displays the formatted price'
+);
+$assertTrue(
+    (bool) preg_match('/\{\$old_price_formatted(?:\s*\|\s*e)?\}/', $chunk),
+    'row chunk displays the formatted old price'
+);
+$assertTrue(
+    (bool) preg_match('/\{\$(?:price|old_price)_formatted\s*\|\s*e\}/', $chunk),
+    'formatted prices must be HTML-escaped (#818 review)'
+);
 $assertTrue(
     str_contains($chunk, 'itemprop="price" content="{$price}"'),
     'schema.org meta keeps the raw numeric price'
