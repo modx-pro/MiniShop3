@@ -117,7 +117,7 @@ parameters:
 		-
 			message: '#^Access to property \$lexicon on an unknown class modX\.$#'
 			identifier: class.notFound
-			count: 2
+			count: 3
 			path: core/components/minishop3/elements/snippets/ms3_get_order.php
 
 		-
@@ -159,7 +159,7 @@ parameters:
 		-
 			message: '#^Call to method lexicon\(\) on an unknown class modX\.$#'
 			identifier: class.notFound
-			count: 4
+			count: 5
 			path: core/components/minishop3/elements/snippets/ms3_get_order.php
 
 		-
