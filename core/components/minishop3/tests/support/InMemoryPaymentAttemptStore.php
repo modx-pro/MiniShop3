@@ -79,6 +79,25 @@ final class InMemoryPaymentAttemptStore implements PaymentAttemptStoreInterface
         return $this->attempts[$id] ?? null;
     }
 
+    /** Test helper: simulate an attempt stored in the past for TTL checks. */
+    public function touch(int $id, int $timestamp): void
+    {
+        if (isset($this->attempts[$id])) {
+            $this->attempts[$id]['updatedon'] = $timestamp;
+            if (isset($this->attempts[$id]['payload']['payment_link_saved_at'])) {
+                $this->attempts[$id]['payload']['payment_link_saved_at'] = $timestamp;
+            }
+        }
+    }
+
+    /** Test helper: backdate only the trusted saved_at timestamp. */
+    public function setSavedAt(int $id, int $timestamp): void
+    {
+        if (isset($this->attempts[$id])) {
+            $this->attempts[$id]['payload']['payment_link_saved_at'] = $timestamp;
+        }
+    }
+
     public function findByExternalId(string $provider, string $externalId, ?int $paymentMethodId = null): ?array
     {
         foreach ($this->attempts as $row) {

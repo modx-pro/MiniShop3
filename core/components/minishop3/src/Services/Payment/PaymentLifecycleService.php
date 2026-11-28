@@ -78,12 +78,19 @@ class PaymentLifecycleService
         ?string $externalId = null,
         array $payload = [],
     ): array {
-        $payload = $this->sanitizePayload($payload);
+        $payload = $this->sanitizePayload($payload, true);
+        // Expiry metadata is trusted only when set here, never from a caller's
+        // payload snapshot; a refreshed link must not inherit a stale expiry.
+        // saved_at is stamped here, never taken from an incoming snapshot.
+        unset($payload['payment_link_saved_at']);
+        if (isset($payload['payment_link'])) {
+            $payload['payment_link_saved_at'] = time();
+        }
         if ($externalId !== null && $externalId !== '') {
             $existing = $this->store->findByExternalId($provider, $externalId, $paymentMethodId);
             if ($existing !== null) {
                 return $this->store->update($existing['id'], [
-                    'payload' => array_merge($existing['payload'], $payload),
+                    'payload' => array_merge(PaymentLinkExpiry::strip($existing['payload']), $payload),
                 ]);
             }
         }
@@ -93,7 +100,7 @@ class PaymentLifecycleService
                 'external_id' => $externalId ?? $open['external_id'],
                 'amount' => $amount,
                 'currency' => $currency,
-                'payload' => array_merge($open['payload'], $payload),
+                'payload' => array_merge(PaymentLinkExpiry::strip($open['payload']), $payload),
             ]);
         }
 
@@ -201,8 +208,38 @@ class PaymentLifecycleService
             return null;
         }
         $link = $attempt['payload']['payment_link'] ?? null;
+        $link = PaymentLinkResolver::normalizePaymentLink(is_string($link) ? $link : null);
+        if ($link === null) {
+            return null;
+        }
 
-        return PaymentLinkResolver::normalizePaymentLink(is_string($link) ? $link : null);
+        return $this->isStoredLinkExpired($attempt) ? null : $link;
+    }
+
+    /**
+     * @param PaymentAttemptRow $attempt
+     */
+    private function isStoredLinkExpired(array $attempt): bool
+    {
+        $now = time();
+
+        // Provider-supplied invoice expiry takes precedence over the fallback TTL.
+        $expiresAt = PaymentLinkExpiry::timestamp($attempt['payload']);
+        if ($expiresAt !== null) {
+            return $expiresAt <= $now;
+        }
+
+        $ttl = (int) $this->modx->getOption('ms3_payment_link_ttl', null, 86400);
+        if ($ttl <= 0) {
+            return false;
+        }
+        // A later webhook may refresh updatedon; prefer the moment the link was saved.
+        $storedAt = (int) ($attempt['payload']['payment_link_saved_at'] ?? 0);
+        if ($storedAt <= 0) {
+            $storedAt = (int) ($attempt['updatedon'] ?? 0);
+        }
+
+        return $storedAt > 0 && $storedAt + $ttl <= $now;
     }
 
     /**
@@ -649,11 +686,15 @@ class PaymentLifecycleService
      * @param array<string, mixed> $payload
      * @return array<string, mixed>
      */
-    private function sanitizePayload(array $payload): array
+    private function sanitizePayload(array $payload, bool $allowPaymentMeta = false): array
     {
+        $blocked = self::BLOCKED_PAYLOAD_KEYS;
+        if (!$allowPaymentMeta) {
+            $blocked = array_merge($blocked, array_map('strtolower', PaymentLinkExpiry::managedKeys()));
+        }
         $clean = [];
         foreach ($payload as $key => $value) {
-            if (!is_string($key) || in_array(strtolower($key), self::BLOCKED_PAYLOAD_KEYS, true)) {
+            if (!is_string($key) || in_array(strtolower($key), $blocked, true)) {
                 continue;
             }
             if (is_array($value)) {
