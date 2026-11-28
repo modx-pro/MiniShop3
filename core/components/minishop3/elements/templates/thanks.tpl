@@ -43,7 +43,9 @@
                                 {set $catalog_page_id = 'ms3_catalog_page_id' | option}
                                 {set $site_start_id = 'site_start' | option}
                                 {set $continue_page_id = $catalog_page_id > 0 ? $catalog_page_id : $site_start_id}
-                                <a href="{$continue_page_id | url}" class="btn btn-primary">
+                                {* Root-relative URL and a safe fallback when no page id resolves (#817) *}
+                                {set $continue_url = $continue_page_id > 0 ? ($continue_page_id | url : ['scheme' => 'abs']) : '/'}
+                                <a href="{$continue_url}" class="btn btn-primary">
                                     <svg class="me-2" width="16" height="16" fill="currentColor">
                                         <use xlink:href="#icon-cart"/>
                                     </svg>

@@ -28,10 +28,17 @@ $assertTrue(!str_contains($thanks, '[[++ms3.page_id.catalog'), 'thanks.tpl drops
 $assertTrue(str_contains($thanks, "'ms3_catalog_page_id' | option"), 'thanks.tpl reads ms3_catalog_page_id');
 $assertTrue(str_contains($thanks, "'site_start' | option"), 'thanks.tpl falls back to site_start');
 $assertTrue(
-    str_contains($thanks, '{set $continue_page_id = $catalog_page_id > 0 ? $catalog_page_id : $site_start_id}'),
+    (bool) preg_match('/\{set\s+\$continue_page_id\s*=\s*\$catalog_page_id\s*>\s*0\s*\?\s*\$catalog_page_id\s*:\s*\$site_start_id\}/', $thanks),
     'thanks.tpl uses the configured id when positive'
 );
-$assertTrue(str_contains($thanks, '{$continue_page_id | url}'), 'thanks.tpl renders a URL from the id');
+$assertTrue(
+    (bool) preg_match("/'scheme'\s*=>\s*'abs'/", $thanks),
+    'thanks.tpl must render a root-relative URL, not a page-relative one (#817 review)'
+);
+$assertTrue(
+    str_contains($thanks, ": '/'}"),
+    'thanks.tpl must fall back to / when no page id resolves'
+);
 
 $settings = (string) file_get_contents($root . '/_build/elements/settings.php');
 $assertTrue(
