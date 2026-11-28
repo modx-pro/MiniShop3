@@ -29,6 +29,7 @@ $_lang['ms3_settings_desc'] = 'Статусы заказов, параметры
 $_lang['ms3_system_settings'] = 'Системные настройки';
 $_lang['ms3_system_settings_desc'] = 'Системные настройки MiniShop3';
 $_lang['ms3_version_mismatch_warning'] = 'Несовпадение версий MiniShop3: файлы на диске ([[+disk]]) старше установленного пакета ([[+package]]). База данных обновлена, но файлы компонента могли не скопироваться. Проверьте права на запись для core/components/minishop3/ и assets/components/minishop3/.';
+$_lang['ms3_payment_secret_legacy_warning'] = 'MiniShop3: после обновления прежний ключ подписи заказов хранится в ms3_payment_secret_legacy. Завершите отложенные платежи и очистите эту настройку.';
 $_lang['ms3_version_files_missing'] = 'Файлы компонента MiniShop3 не найдены на диске (установленный пакет [[+package]]). Проверьте права на запись для core/components/minishop3/ и assets/components/minishop3/, затем переустановите пакет.';
 $_lang['ms3_utilities'] = 'Утилиты';
 $_lang['ms3_utilities_desc'] = 'Инструменты разработчика';

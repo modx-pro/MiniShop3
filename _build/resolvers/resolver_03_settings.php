@@ -82,11 +82,46 @@ if ($transport->xpdo) {
             // signing orders. Generate a per-install secret instead so a
             // default install never produces a weak, shared signature key.
             $secretSetting = $modx->getObject(modSystemSetting::class, ['key' => 'ms3_payment_secret']);
-            if ($secretSetting && trim((string) $secretSetting->get('value')) === '') {
+            if ($secretSetting === null) {
+                $secretSetting = $modx->newObject(modSystemSetting::class);
+                $secretSetting->fromArray([
+                    'key' => 'ms3_payment_secret',
+                    'namespace' => 'minishop3',
+                    'area' => 'ms3_security',
+                    'xtype' => 'textfield',
+                ], '', true, true);
+            }
+
+            if (trim((string) $secretSetting->get('value')) === '') {
+                // Before the fix the effective key was site_id. Keep it as a
+                // legacy verification key so pending callbacks still validate;
+                // admins clear it from the manager notice (#930).
+                if ($options[xPDOTransport::PACKAGE_ACTION] === xPDOTransport::ACTION_UPGRADE) {
+                    $legacyValue = trim((string) $modx->getOption('site_id', null, ''));
+                    if ($legacyValue !== '') {
+                        $legacySetting = $modx->getObject(modSystemSetting::class, ['key' => 'ms3_payment_secret_legacy']);
+                        if ($legacySetting === null) {
+                            $legacySetting = $modx->newObject(modSystemSetting::class);
+                            $legacySetting->fromArray([
+                                'key' => 'ms3_payment_secret_legacy',
+                                'namespace' => 'minishop3',
+                                'area' => 'ms3_security',
+                                'xtype' => 'textfield',
+                            ], '', true, true);
+                        }
+                        $legacySetting->set('value', $legacyValue);
+                        $legacySetting->save();
+                        $modx->setOption('ms3_payment_secret_legacy', $legacyValue);
+                    }
+                }
+
                 $secret = bin2hex(random_bytes(32));
                 $secretSetting->set('value', $secret);
                 if ($secretSetting->save()) {
                     $modx->setOption('ms3_payment_secret', $secret);
+                    // setOption() only touches in-memory config; refresh the
+                    // stored settings cache so later requests see the secret.
+                    $modx->cacheManager->refresh(['system_settings' => []]);
                     $modx->log(modX::LOG_LEVEL_INFO, '[MiniShop3] Generated ms3_payment_secret (#930).');
                 } else {
                     $modx->log(modX::LOG_LEVEL_ERROR, '[MiniShop3] Failed to generate ms3_payment_secret (#930).');

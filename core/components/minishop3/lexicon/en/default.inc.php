@@ -29,6 +29,7 @@ $_lang['ms3_settings_desc'] = 'Order statuses, payment and delivery parameters';
 $_lang['ms3_system_settings'] = 'System settings';
 $_lang['ms3_system_settings_desc'] = 'MiniShop3 system settings';
 $_lang['ms3_version_mismatch_warning'] = 'MiniShop3 version mismatch: files on disk ([[+disk]]) are older than the installed package ([[+package]]). The database was updated but component files may not have been copied. Check write permissions for core/components/minishop3/ and assets/components/minishop3/.';
+$_lang['ms3_payment_secret_legacy_warning'] = 'MiniShop3: the previous order signing key is stored in ms3_payment_secret_legacy after upgrade. Complete pending payments and clear this setting.';
 $_lang['ms3_version_files_missing'] = 'MiniShop3 component files were not found on disk (installed package [[+package]]). Check write permissions for core/components/minishop3/ and assets/components/minishop3/, then reinstall the package.';
 $_lang['ms3_utilities'] = 'Utilities';
 $_lang['ms3_utilities_desc'] = 'Developer tools';

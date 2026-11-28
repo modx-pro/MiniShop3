@@ -477,6 +477,11 @@ return [
         'xtype' => 'textfield',
         'area' => 'ms3_security',
     ],
+    'ms3_payment_secret_legacy' => [
+        'value' => '',
+        'xtype' => 'textfield',
+        'area' => 'ms3_security',
+    ],
     'ms3_payment_on_failed_status' => [
         'value' => 0,
         'xtype' => 'numberfield',

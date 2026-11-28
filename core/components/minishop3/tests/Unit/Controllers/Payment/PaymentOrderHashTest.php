@@ -11,7 +11,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * #930: order hashes must never be signed with site_id when the configured
- * secret is empty.
+ * secret is empty, and legacy hashes stay verifiable during the transition.
  */
 final class PaymentOrderHashTest extends TestCase
 {
@@ -29,6 +29,16 @@ final class PaymentOrderHashTest extends TestCase
 
         self::assertSame(
             hash_hmac('sha256', $data, 'unit-secret'),
+            $provider->getOrderHash($this->order())
+        );
+    }
+
+    public function testPaddedSecretIsNormalized(): void
+    {
+        $provider = $this->provider('  unit-secret  ');
+
+        self::assertSame(
+            hash_hmac('sha256', '42|ORD-1|100.50|2026-01-01 00:00:00', 'unit-secret'),
             $provider->getOrderHash($this->order())
         );
     }
@@ -52,11 +62,33 @@ final class PaymentOrderHashTest extends TestCase
         $provider->getOrderHash($this->order());
     }
 
-    private function provider(string $secret): Payment
+    public function testVerifyAcceptsCurrentAndLegacyHashes(): void
+    {
+        $order = $this->order();
+        $data = '42|ORD-1|100.50|2026-01-01 00:00:00';
+        $provider = $this->provider('unit-secret', 'legacy-secret');
+
+        self::assertTrue($provider->verifyOrderHash($order, hash_hmac('sha256', $data, 'unit-secret')));
+        self::assertTrue($provider->verifyOrderHash($order, hash_hmac('sha256', $data, 'legacy-secret')));
+        self::assertFalse($provider->verifyOrderHash($order, hash_hmac('sha256', $data, 'site-id-must-never-sign-orders')));
+        self::assertFalse($provider->verifyOrderHash($order, 'deadbeef'));
+    }
+
+    public function testVerifyIgnoresLegacyWhenItIsCleared(): void
+    {
+        $order = $this->order();
+        $data = '42|ORD-1|100.50|2026-01-01 00:00:00';
+        $provider = $this->provider('unit-secret', '');
+
+        self::assertFalse($provider->verifyOrderHash($order, hash_hmac('sha256', $data, 'legacy-secret')));
+    }
+
+    private function provider(string $secret, string $legacy = ''): Payment
     {
         $modx = new modX();
         $modx->optionOverrides = [
             'ms3_payment_secret' => $secret,
+            'ms3_payment_secret_legacy' => $legacy,
             'site_id' => 'site-id-must-never-sign-orders',
         ];
 

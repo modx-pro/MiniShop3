@@ -204,17 +204,42 @@ abstract class Payment implements PaymentProviderInterface
             );
         }
 
-        // Use | as separator to prevent collisions
-        // (avoid situation when "123" + "456" == "12" + "3456")
-        $data = implode('|', [
+        // HMAC-SHA256 - secure algorithm with secret key
+        return hash_hmac('sha256', self::orderHashData($order), $secret);
+    }
+
+    /**
+     * Verify an order hash from a provider callback (#930).
+     *
+     * Accepts the current secret and, while it is configured, the legacy key
+     * saved during upgrade from a site_id-signed installation. Clear
+     * ms3_payment_secret_legacy once pending orders are complete.
+     */
+    public function verifyOrderHash(msOrder $order, string $hash): bool
+    {
+        $data = self::orderHashData($order);
+
+        $secret = trim((string) $this->modx->getOption('ms3_payment_secret', null, ''));
+        if ($secret !== '' && hash_equals(hash_hmac('sha256', $data, $secret), $hash)) {
+            return true;
+        }
+
+        $legacy = trim((string) $this->modx->getOption('ms3_payment_secret_legacy', null, ''));
+
+        return $legacy !== '' && hash_equals(hash_hmac('sha256', $data, $legacy), $hash);
+    }
+
+    /**
+     * Stable `|`-separated payload: prevents "123"+"456" from colliding with "12"+"3456".
+     */
+    private static function orderHashData(msOrder $order): string
+    {
+        return implode('|', [
             $order->get('id'),
             $order->get('num'),
             $order->get('cost'),
-            $order->get('createdon')
+            $order->get('createdon'),
         ]);
-
-        // HMAC-SHA256 - secure algorithm with secret key
-        return hash_hmac('sha256', $data, $secret);
     }
 
     /**
