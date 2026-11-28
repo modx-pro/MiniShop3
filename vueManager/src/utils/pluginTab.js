@@ -98,6 +98,7 @@ export function normalizePluginTab(
       extConfig: tabConfig.extConfig || {},
       props: tabConfig.props || {},
       position: tabConfig.position ?? 100,
+      hideOnCreate: !!tabConfig.hideOnCreate,
     },
   }
 }
@@ -111,8 +112,28 @@ export function normalizePluginTab(
  * @returns {object} the installed registry
  */
 export function adoptPendingTabs(globalKey, RegistryClass) {
-  const earlyPending = window[globalKey]?.pendingTabs || []
+  const existing = window[globalKey]
+  const earlyPending = existing?.pendingTabs ? [...existing.pendingTabs] : []
   const registry = new RegistryClass()
+
+  if (existing && typeof existing === 'object' && existing !== registry) {
+    // Plugins may have captured the early stub's reference. Keep that object
+    // identity and graft the real registry's methods/state onto it.
+    const proto = Object.getPrototypeOf(registry)
+    for (const key of Object.getOwnPropertyNames(proto)) {
+      if (key !== 'constructor' && typeof registry[key] === 'function') {
+        // Bind to the surviving stub: its state was just hydrated from the registry.
+        existing[key] = registry[key].bind(existing)
+      }
+    }
+    for (const key of Object.keys(registry)) {
+      existing[key] = registry[key]
+    }
+    existing.pendingTabs = []
+    earlyPending.forEach(tab => existing.register(tab))
+    return existing
+  }
+
   window[globalKey] = registry
   earlyPending.forEach(tab => registry.register(tab))
   return registry

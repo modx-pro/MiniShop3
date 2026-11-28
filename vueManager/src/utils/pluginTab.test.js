@@ -13,7 +13,7 @@ describe('pluginTab', () => {
     delete window.MS3ProductTabsRegistry
   })
 
-  it('replaces an early stub and re-registers its queue (#852)', () => {
+  it('keeps the early stub reference and re-registers its queue (#852 review)', () => {
     class ProductTabsRegistry {
       constructor() {
         this.pendingTabs = []
@@ -36,10 +36,23 @@ describe('pluginTab', () => {
 
     const registry = adoptPendingTabs('MS3ProductTabsRegistry', ProductTabsRegistry)
 
-    expect(window.MS3ProductTabsRegistry).toBe(registry)
-    expect(registry).toBeInstanceOf(ProductTabsRegistry)
-    expect(registry.pendingTabs).toEqual(stub.pendingTabs)
+    expect(window.MS3ProductTabsRegistry).toBe(stub)
+    expect(registry).toBe(stub)
+    expect(registry.pendingTabs).toHaveLength(1)
+    expect(registry.pendingTabs[0].key).toBe('variants')
     expect(typeof registry.register).toBe('function')
+  })
+
+  it('preserves hideOnCreate in the normalized tab shape (#852 review)', () => {
+    const result = normalizeProductPluginTab({
+      key: 'variants',
+      title: 'Variants',
+      type: 'vue',
+      component: 'Variants',
+      hideOnCreate: true,
+    })
+    expect(result.ok).toBe(true)
+    expect(result.tab.hideOnCreate).toBe(true)
   })
 
   it('does not lose the queue when no stub exists', () => {

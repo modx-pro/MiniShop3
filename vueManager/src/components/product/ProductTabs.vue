@@ -222,7 +222,8 @@ function onTabChange(newValue) {
   }
 
   nextTick(() => {
-    if (currentTab.type === 'extjs' && !mountedExtComponents.value[currentTab.key]) {
+    if (['extjs', 'plugin-extjs'].includes(currentTab.type)
+      && !mountedExtComponents.value[currentTab.key]) {
       mountExtJS(currentTab.key, currentTab)
     }
   })
