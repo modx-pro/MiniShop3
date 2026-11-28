@@ -169,8 +169,11 @@ class RegisterService
             $customer->set('privacy_ip', $_SERVER['REMOTE_ADDR'] ?? null);
         }
 
-        $requireEmailVerification = (bool)$this->modx->getOption('ms3_customer_require_email_verification', null, true);
-        $customer->set('email_verified_at', null);
+        $requireEmailVerification = (bool)$this->modx->getOption('ms3_customer_require_email_verification', null, false);
+        // When verification is not required, the stored address is accepted by
+        // policy. Auto-login must never hand a session to a record that still
+        // looks unverified (#898 review).
+        $customer->set('email_verified_at', $requireEmailVerification ? null : date('Y-m-d H:i:s'));
 
         if (!$customer->save()) {
             return [
