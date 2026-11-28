@@ -163,6 +163,9 @@ class OrderInventoryCoordinator
      */
     private function restoreApplied(array $applied, InventoryContext $ctx): void
     {
+        if (!$this->inventory instanceof AdjustableInventoryInterface) {
+            return;
+        }
         foreach (array_reverse($applied, true) as $identity => $row) {
             try {
                 $this->inventory->adjust($row['key'], $row['qty'], $ctx, true, false);
@@ -404,22 +407,11 @@ class OrderInventoryCoordinator
     /**
      * Resolve the stock identity for one order line.
      *
-     * An addon sets the variant via event `msOnInventoryResolveKey`.
+     * An addon sets the variant via event `msOnInventoryResolveKey`, whose
+     * `$params` carry orderProduct / product_id / options / order / variantKey
+     * and whose `$returnedValues` carry a stable `variantKey` string.
      *
      * @event msOnInventoryResolveKey
-     * @param array $params {
-     *     @var object $orderProduct Order line
-     *     @var int $product_id Product ID
-     *     @var array<string, mixed>|null $options Product options
-     *     @var msOrder $order Order
-     *     @var string|null $variantKey Current resolved key (null by default)
-     * }
-     * @param array $returnedValues {
-     *     @var string $variantKey A stable, deterministic SKU string or options hash.
-     *     The same orderProduct must always resolve to the same variantKey.
-     *     Keys are canonicalized (case, comma-list and option order) by
-     *     InventoryKey; keys longer than 128 characters are hashed.
-     * }
      *
      * Without subscribers the key is product-level (variantKey = null). The
      * result is cached per line/order, so the addon fires once even when the

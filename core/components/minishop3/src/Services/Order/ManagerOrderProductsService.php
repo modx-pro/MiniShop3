@@ -559,7 +559,7 @@ class ManagerOrderProductsService
      * unsaved edit of a variant line updates that SKU's hold instead of the
      * product-level row (#1001 review).
      *
-     * @return array<string, float>
+     * @return array<int|string, float>
      */
     private function targetQty(msOrder $order, object $pending, bool $includePending): array
     {
@@ -598,7 +598,7 @@ class ManagerOrderProductsService
     }
 
     /**
-     * @param array<int, float> $sums
+     * @param array<int|string, float> $sums
      */
     private function addQty(array &$sums, int $productId, float $qty): void
     {
@@ -643,7 +643,7 @@ class ManagerOrderProductsService
     }
 
     /**
-     * @return array<string, float>
+     * @return array<int|string, float>
      */
     private function heldSnapshot(int $orderId): array
     {
@@ -664,7 +664,7 @@ class ManagerOrderProductsService
     }
 
     /**
-     * @param array<string, float> $snapshot
+     * @param array<int|string, float> $snapshot
      */
     private function compensateInventory(msOrder $order, array $snapshot): void
     {

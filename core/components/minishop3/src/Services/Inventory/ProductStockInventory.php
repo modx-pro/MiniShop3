@@ -18,6 +18,10 @@ use MODX\Revolution\modX;
  */
 class ProductStockInventory implements InventoryServiceInterface, AdjustableInventoryInterface
 {
+    use AdjustableInventoryKeyTrait {
+        heldByKey as private heldByKeyProductLevel;
+    }
+
     private readonly KeyedInventoryStockStoreInterface $store;
 
     /**
@@ -32,10 +36,13 @@ class ProductStockInventory implements InventoryServiceInterface, AdjustableInve
     ) {
         // Third-party stores keep their original int-productId contract;
         // adapt them instead of forcing a hard interface break (#1001 review).
-        $this->legacyStore = !$store instanceof KeyedInventoryStockStoreInterface;
-        $this->store = $this->legacyStore
-            ? new InventoryStockStoreKeyAdapter($store)
-            : $store;
+        if ($store instanceof KeyedInventoryStockStoreInterface) {
+            $this->legacyStore = false;
+            $this->store = $store;
+        } else {
+            $this->legacyStore = true;
+            $this->store = new InventoryStockStoreKeyAdapter($store);
+        }
     }
 
     public function getAvailable(InventoryKey $key): float
@@ -240,7 +247,11 @@ class ProductStockInventory implements InventoryServiceInterface, AdjustableInve
      */
     public function heldByKey(int $orderId): array
     {
-        return $this->heldMap($orderId, true);
+        // Legacy int-only stores cannot address SKU rows: degrade to the
+        // product-level default supplied by AdjustableInventoryKeyTrait.
+        return $this->legacyStore
+            ? $this->heldByKeyProductLevel($orderId)
+            : $this->heldMap($orderId, true);
     }
 
     private function heldMap(int $orderId, bool $byKey): array
@@ -553,7 +564,7 @@ class ProductStockInventory implements InventoryServiceInterface, AdjustableInve
             return;
         }
 
-        $this->store->saveReservation($ctx->orderId, $key, $targetQty, $desired);
+        $this->store->saveReservation($ctx->orderId, $key->productId, $targetQty, $desired);
     }
 
     /**

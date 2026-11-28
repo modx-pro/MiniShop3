@@ -97,7 +97,7 @@ final class InventoryKey
         }
 
         if (str_contains($value, ';')) {
-            $parts = array_values(array_filter(array_map('trim', explode(';', $value)), 'strlen'));
+            $parts = array_values(array_filter(array_map('trim', explode(';', $value)), static fn (string $part): bool => $part !== ''));
             if ($parts !== [] && self::isOptionList($parts)) {
                 $pairs = [];
                 foreach ($parts as $part) {
@@ -116,7 +116,7 @@ final class InventoryKey
         }
 
         if (str_contains($value, ',')) {
-            $parts = array_values(array_filter(array_map('trim', explode(',', $value)), 'strlen'));
+            $parts = array_values(array_filter(array_map('trim', explode(',', $value)), static fn (string $part): bool => $part !== ''));
             sort($parts, SORT_STRING);
             $value = implode(',', $parts);
         }
