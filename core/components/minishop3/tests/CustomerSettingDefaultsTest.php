@@ -1,8 +1,9 @@
 <?php
 
 /**
- * #898: getOption() fallbacks in src must match the values the installer
- * writes into MODX. A missing setting must behave like a fresh install.
+ * #898: the three customer login/registration getOption() fallbacks checked
+ * here must match the values the installer writes into MODX. A missing setting
+ * must behave like a fresh install (other keys are out of scope for this test).
  *
  * Run: php tests/CustomerSettingDefaultsTest.php
  */

@@ -170,7 +170,10 @@ class RegisterService
         }
 
         $requireEmailVerification = (bool)$this->modx->getOption('ms3_customer_require_email_verification', null, false);
-        $customer->set('email_verified_at', null);
+        // When verification is not required, the stored address is accepted by
+        // policy. Auto-login must never hand a session to a record that still
+        // looks unverified (#898 review).
+        $customer->set('email_verified_at', $requireEmailVerification ? null : date('Y-m-d H:i:s'));
 
         if (!$customer->save()) {
             return [

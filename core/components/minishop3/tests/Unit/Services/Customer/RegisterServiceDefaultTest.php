@@ -89,6 +89,9 @@ final class RegisterServiceDefaultTest extends TestCase
 
         self::assertTrue($result['success']);
         self::assertSame($customer, $result['customer']);
-        self::assertNull($result['customer']->get('email_verified_at'));
+        // Verification off by default: the accepted address is recorded as
+        // verified so a missing setting cannot leave an auto-login session on
+        // an "unverified" record (#898 review).
+        self::assertNotEmpty($result['customer']->get('email_verified_at'));
     }
 }
