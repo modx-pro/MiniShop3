@@ -287,9 +287,19 @@ class PaymentService
             (int) $payment->get('id'),
             $provider,
             (float) $order->get('cost'),
-            is_string($data['currency'] ?? null) ? $data['currency'] : 'RUB',
+            is_string($data['currency'] ?? null) && $data['currency'] !== ''
+                ? $data['currency']
+                : $this->configuredCurrency(),
             $externalId,
             $payload
         );
+    }
+
+    /** Resolve a valid ISO 4217 code for the attempt log (#845 review). */
+    private function configuredCurrency(): string
+    {
+        $code = strtoupper(trim((string) $this->modx->getOption('ms3_currency_code', null, 'RUB', true)));
+
+        return preg_match('/^[A-Z]{3}$/', $code) === 1 ? $code : 'RUB';
     }
 }
