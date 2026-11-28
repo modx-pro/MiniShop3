@@ -56,6 +56,11 @@ class EmailChannel implements ChannelInterface
 
         // Build email body
         $body = $this->buildBody($message, $notification);
+        // A missing or empty chunk must not produce an email with a pdoTools
+        // debug dump or an empty body (#846 review).
+        if ($message->getChunk() && trim($body) === '') {
+            return false;
+        }
         $subject = $this->buildSubject($message, $notification);
 
         // Send email
@@ -132,6 +137,18 @@ class EmailChannel implements ChannelInterface
 
         // If chunk is specified, render it
         if ($chunkName = $message->getChunk()) {
+            // pdoTools turns an unfound chunk into an HTML-escaped print_r of
+            // the placeholders. Verify the chunk first so a typo never emails
+            // that dump (#846 review).
+            if (!$this->chunkExists($chunkName)) {
+                $this->modx->log(
+                    modX::LOG_LEVEL_ERROR,
+                    "[MiniShop3] Email notification chunk '{$chunkName}' was not found; email skipped"
+                );
+
+                return '';
+            }
+
             $placeholders = array_merge(
                 $notification->getPlaceholders(),
                 $message->getPlaceholders()
@@ -156,11 +173,13 @@ class EmailChannel implements ChannelInterface
             // Discard any stray output
             ob_end_clean();
 
-            if (is_string($body) && trim($body) === '') {
+            if (!is_string($body) || trim($body) === '') {
                 $this->modx->log(
                     modX::LOG_LEVEL_ERROR,
-                    "[MiniShop3] Email notification chunk '{$chunkName}' rendered empty or was not found"
+                    "[MiniShop3] Email notification chunk '{$chunkName}' rendered empty; email skipped"
                 );
+
+                return '';
             }
         }
 
@@ -169,6 +188,17 @@ class EmailChannel implements ChannelInterface
         $this->modx->getParser()->processElementTags('', $body, true, true, '[[', ']]', [], 10);
 
         return $nonce === null ? $body : $this->tagGuard->restore($body, $nonce);
+    }
+
+    /** Chunk names must resolve to a real modChunk before pdoTools renders them. */
+    protected function chunkExists(string $name): bool
+    {
+        try {
+            return $this->modx->getCount(\MODX\Revolution\modChunk::class, ['name' => $name]) > 0;
+        } catch (\Throwable) {
+            // No chunk table (e.g. unit tests): let the renderer decide.
+            return true;
+        }
     }
 
     /**

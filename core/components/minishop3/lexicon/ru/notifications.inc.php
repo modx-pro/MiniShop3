@@ -27,7 +27,7 @@ $_lang['ms3_notification_position'] = 'Позиция';
 $_lang['ms3_notification_subject_placeholder'] = 'Заказ #{$num} - изменение статуса';
 $_lang['ms3_notification_subject_hint'] = 'Поддерживается синтаксис Fenom: {$num}, {\'ms3_order\' | lexicon}';
 $_lang['ms3_notification_template_placeholder'] = 'tpl.msEmail.new.customer';
-$_lang['ms3_notification_template_hint'] = 'Имя чанка для тела письма. Если оставить пустым, используется стандартный чанк tpl.msEmail.';
+$_lang['ms3_notification_template_hint'] = 'Имя чанка для тела письма. Если оставить пустым, используется стандартный макет tpl.msEmail.';
 
 // Типы событий
 $_lang['ms3_notification_event_status_changed'] = 'Смена статуса заказа';

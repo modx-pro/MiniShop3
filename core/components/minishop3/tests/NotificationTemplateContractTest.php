@@ -35,10 +35,33 @@ $assertTrue(
     'empty template no longer disables email'
 );
 
-$channel = (string) file_get_contents($component . '/src/Notifications/Channels/EmailChannel.php');
+$read = static function (string $path) use ($fail): string {
+    $content = @file_get_contents($path);
+    if ($content === false) {
+        $fail("cannot read {$path}");
+    }
+
+    return $content;
+};
+
+$channel = $read($component . '/src/Notifications/Channels/EmailChannel.php');
 $assertTrue(
-    str_contains($channel, "Email notification chunk '{\$chunkName}' rendered empty or was not found"),
-    'missing/empty chunk is logged instead of failing silently'
+    str_contains($channel, 'chunkExists($chunkName)'),
+    'chunk existence is checked before pdoTools renders it'
+);
+$assertTrue(
+    str_contains($channel, '!is_string($body) || trim($body) === \'\''),
+    'empty or non-string rendered chunk is logged and skipped'
+);
+$assertTrue(
+    str_contains($channel, 'if ($message->getChunk() && trim($body) === \'\')'),
+    'no email is sent with an empty body'
+);
+
+$migration = $read($component . '/migrations/20261128120000_disable_empty_email_notification_templates.php');
+$assertTrue(
+    str_contains($migration, "`channel` = 'email' AND `enabled` = 1"),
+    'legacy empty-template email configs keep their disabled intent'
 );
 
 $chunks = (string) file_get_contents($root . '/_build/elements/chunks.php');
