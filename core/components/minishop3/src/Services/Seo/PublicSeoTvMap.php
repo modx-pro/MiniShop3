@@ -13,7 +13,7 @@ use MODX\Revolution\modX;
  * System setting ms3_public_seo_tv_map: JSON object mapping allowlisted seo keys
  * to tv.* references, e.g. {"title":"tv.seo_title","robots":"tv.robots"}.
  * Invalid JSON, dropped pairs and missing TVs are still ignored (no-op), but
- * reported with a WARN in the MODX log so the reason is discoverable (#808).
+ * reported in the MODX log at ERROR level so the reason is discoverable (#808).
  */
 final class PublicSeoTvMap
 {
@@ -205,8 +205,8 @@ final class PublicSeoTvMap
             // per instance. List/tree calls overlay for every item, but the
             // service (and its tvMap) lives for one request (#808).
             if ($tv === null) {
-                $this->modx->log(
-                    modX::LOG_LEVEL_WARN,
+                self::report(
+                    $this->modx,
                     '[MiniShop3] ' . self::SETTING_KEY . ': TV "' . $tvName . '" not found; SEO overlay skipped for it.'
                 );
             }
@@ -216,7 +216,9 @@ final class PublicSeoTvMap
     }
 
     /**
-     * One WARN per parse keeps a broken setting visible without log spam (#808).
+     * One report per parse keeps a broken setting visible without log spam.
+     * ERROR is used because MODX defaults log_level to ERROR: a WARN would be
+     * discarded on a default install (#808 review).
      *
      * @param list<string> $problems
      */
@@ -229,6 +231,23 @@ final class PublicSeoTvMap
             $message .= ' (+' . (count($problems) - count($shown)) . ' more)';
         }
 
-        $modx->log(modX::LOG_LEVEL_WARN, $message);
+        self::report($modx, $message);
+    }
+
+    /**
+     * Echo/HTML log targets print straight into the response, which would
+     * prepend plain text to a JSON catalog payload. Use the PHP error log for
+     * those targets and the normal MODX log otherwise (#808 review).
+     */
+    private static function report(modX $modx, string $message): void
+    {
+        $target = strtoupper((string) $modx->getOption('log_target', null, 'FILE'));
+        if (str_contains($target, 'ECHO') || str_contains($target, 'HTML')) {
+            error_log($message);
+
+            return;
+        }
+
+        $modx->log(modX::LOG_LEVEL_ERROR, $message);
     }
 }

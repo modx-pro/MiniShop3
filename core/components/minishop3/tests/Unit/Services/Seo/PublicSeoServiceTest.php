@@ -161,9 +161,25 @@ final class PublicSeoServiceTest extends TestCase
 
         self::assertSame('Kettle', $out['seo']['title']);
         self::assertCount(1, $sink->logs);
-        self::assertSame(modX::LOG_LEVEL_WARN, $sink->logs[0]['level']);
+        self::assertSame(modX::LOG_LEVEL_ERROR, $sink->logs[0]['level']);
         self::assertStringContainsString(PublicSeoTvMap::SETTING_KEY, $sink->logs[0]['message']);
         self::assertStringContainsString('invalid JSON', $sink->logs[0]['message']);
+    }
+
+    public function testMissingTvIsLoggedOncePerRequestService(): void
+    {
+        $sink = $this->logSink();
+        $service = $this->service(
+            tvMapSetting: '{"title":"tv.missing"}',
+            logSink: $sink,
+        );
+
+        $service->maybeAttachProduct(['id' => 41, 'pagetitle' => 'A'], []);
+        $service->maybeAttachProduct(['id' => 42, 'pagetitle' => 'B'], []);
+
+        self::assertCount(1, $sink->logs);
+        self::assertSame(modX::LOG_LEVEL_ERROR, $sink->logs[0]['level']);
+        self::assertStringContainsString('"missing"', $sink->logs[0]['message']);
     }
 
     public function testTvOgTitleSurvivesMirrorOgTextWhenDifferentFromTitle(): void

@@ -136,7 +136,7 @@ final class PublicSeoTvMapTest extends TestCase
         self::assertSame([], PublicSeoTvMap::parseSettingValue('{not json', $this->modx([], $sink)));
 
         self::assertCount(1, $sink->logs);
-        self::assertSame(modX::LOG_LEVEL_WARN, $sink->logs[0]['level']);
+        self::assertSame(modX::LOG_LEVEL_ERROR, $sink->logs[0]['level']);
         self::assertStringContainsString(PublicSeoTvMap::SETTING_KEY, $sink->logs[0]['message']);
         self::assertStringContainsString('invalid JSON', $sink->logs[0]['message']);
     }
@@ -161,7 +161,7 @@ final class PublicSeoTvMapTest extends TestCase
 
         self::assertSame(['robots' => 'robots'], $map);
         self::assertCount(1, $sink->logs);
-        self::assertSame(modX::LOG_LEVEL_WARN, $sink->logs[0]['level']);
+        self::assertSame(modX::LOG_LEVEL_ERROR, $sink->logs[0]['level']);
         $message = $sink->logs[0]['message'];
         self::assertStringContainsString('h1', $message);
         self::assertStringContainsString('not allowlisted', $message);
@@ -218,7 +218,7 @@ final class PublicSeoTvMapTest extends TestCase
         $tvMap->overlay($seo, 43, ['title' => 'missing_tv']);
 
         self::assertCount(1, $sink->logs);
-        self::assertSame(modX::LOG_LEVEL_WARN, $sink->logs[0]['level']);
+        self::assertSame(modX::LOG_LEVEL_ERROR, $sink->logs[0]['level']);
         self::assertStringContainsString('missing_tv', $sink->logs[0]['message']);
     }
 
