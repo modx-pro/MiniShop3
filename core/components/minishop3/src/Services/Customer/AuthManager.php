@@ -711,8 +711,8 @@ class AuthManager
      */
     private function incrementFailedAttemptsAtomically(int $customerId, int $maxAttempts, int $blockDuration): ?array
     {
-        if ($customerId <= 0 || !isset($this->modx->pdo) || !($this->modx->pdo instanceof \PDO)
-            || !method_exists($this->modx, 'getTableName')) {
+        $pdo = self::pdoOrNull($this->modx);
+        if ($customerId <= 0 || $pdo === null) {
             return null;
         }
 
@@ -730,7 +730,7 @@ class AuthManager
             . " WHERE `id` = {$customerId}";
 
         try {
-            if ($this->modx->pdo->exec($sql) === false) {
+            if ($pdo->exec($sql) === false) {
                 return null;
             }
         } catch (\PDOException $exception) {
@@ -739,11 +739,19 @@ class AuthManager
             return null;
         }
 
-        $stmt = $this->modx->pdo->query(
+        $stmt = $pdo->query(
             "SELECT `failed_login_attempts`, `is_blocked`, `blocked_until` FROM `{$table}` WHERE `id` = {$customerId}"
         );
 
         return $stmt === false ? null : ($stmt->fetch(\PDO::FETCH_ASSOC) ?: null);
+    }
+
+    /** Live PDO from a real modX connection, or null for lightweight doubles. */
+    private static function pdoOrNull(object $modx): ?\PDO
+    {
+        $pdo = $modx->pdo ?? null;
+
+        return $pdo instanceof \PDO ? $pdo : null;
     }
 
     /**
