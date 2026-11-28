@@ -282,8 +282,9 @@ class PaymentService
         $payload = PaymentLinkExpiry::extract($data);
         $link = $data['payment_link'] ?? null;
         if (is_string($link) && $link !== '') {
+            // saved_at is stamped by PaymentLifecycleService::initiate(), which
+            // is the only trusted source for TTL metadata (#1063 review).
             $payload['payment_link'] = $link;
-            $payload['payment_link_saved_at'] = time();
         }
         $lifecycle->initiate(
             (int) $order->get('id'),

@@ -360,11 +360,13 @@ final class PaymentLifecycleServiceTest extends TestCase
 
     public function testTtlUsesSavedAtEvenWhenAttemptWasUpdatedLater(): void
     {
-        $service = $this->service(ttl: 3600);
-        $service->initiate(10, 2, 'TestPay', 100.0, 'RUB', 'ext-saved-at', [
+        $store = new InMemoryPaymentAttemptStore();
+        $service = $this->service(store: $store, ttl: 3600);
+        $attempt = $service->initiate(10, 2, 'TestPay', 100.0, 'RUB', 'ext-saved-at', [
             'payment_link' => 'https://pay.example/saved-at',
-            'payment_link_saved_at' => time() - 7200,
         ]);
+        // incoming saved_at is ignored; backdate it through the trusted store.
+        $store->setSavedAt($attempt['id'], time() - 7200);
         self::assertNull($service->storedPaymentLink(10, 2));
     }
 
@@ -377,6 +379,20 @@ final class PaymentLifecycleServiceTest extends TestCase
         ]);
         $store->touch($attempt['id'], time() - 7200);
         self::assertSame('https://pay.example/no-ttl', $service->storedPaymentLink(10, 2));
+    }
+
+    public function testRefreshedLinkDoesNotInheritStaleExpiry(): void
+    {
+        $service = $this->service();
+        $service->initiate(10, 2, 'TestPay', 100.0, 'RUB', 'ext-refresh', [
+            'payment_link' => 'https://pay.example/old',
+            'expirationDate' => time() - 3600,
+        ]);
+        $service->initiate(10, 2, 'TestPay', 100.0, 'RUB', 'ext-refresh', [
+            'payment_link' => 'https://pay.example/new',
+        ]);
+
+        self::assertSame('https://pay.example/new', $service->storedPaymentLink(10, 2));
     }
 
     public function testWebhookPaidWithoutAmountIsInvalid(): void

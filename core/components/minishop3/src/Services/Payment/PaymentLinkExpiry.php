@@ -46,36 +46,69 @@ final class PaymentLinkExpiry
         return $result;
     }
 
+    /** Remove expiry metadata from a stored payload before a new link is merged. */
+    public static function strip(array $payload): array
+    {
+        foreach (array_merge(self::KEYS, ['payment_link_saved_at']) as $key) {
+            unset($payload[$key]);
+        }
+
+        return $payload;
+    }
+
+    /** Known metadata keys that must never come from an untrusted webhook payload. */
+    public static function managedKeys(): array
+    {
+        return array_merge(self::KEYS, ['payment_link', 'payment_link_saved_at']);
+    }
+
     /**
      * @param array<string, mixed> $payload
      * @return int|null Unix timestamp, or null when the provider gave no expiry
      */
     public static function timestamp(array $payload): ?int
     {
-        foreach (self::extract($payload) as $value) {
+        $expiryFields = self::extract($payload);
+        $parsedAny = false;
+        foreach ($expiryFields as $value) {
             $timestamp = self::parse($value);
             if ($timestamp !== null) {
                 return $timestamp;
             }
+            $parsedAny = true; // a field was present but unparseable
         }
 
-        return null;
+        // A present but unparseable expiry must not mean "valid forever".
+        return $expiryFields !== [] && $parsedAny ? 0 : null;
     }
 
     private static function parse(mixed $value): ?int
     {
         if (is_int($value) || is_float($value)) {
-            return (int) $value;
+            return self::normalizeEpoch((int) $value);
         }
         if (!is_string($value) || $value === '') {
             return null;
         }
         if (ctype_digit($value)) {
-            return (int) $value;
+            return self::normalizeEpoch((int) $value);
         }
         $parsed = strtotime($value);
 
-        // An unparseable expiry must not be treated as "valid forever".
-        return $parsed === false ? 0 : $parsed;
+        return $parsed === false ? null : $parsed;
+    }
+
+    /** Accept seconds, milliseconds and microseconds from different providers. */
+    private static function normalizeEpoch(int $value): int
+    {
+        $digits = strlen((string) abs($value));
+        if ($digits >= 16) {
+            return intdiv($value, 1_000_000);
+        }
+        if ($digits >= 13) {
+            return intdiv($value, 1_000);
+        }
+
+        return $value;
     }
 }
