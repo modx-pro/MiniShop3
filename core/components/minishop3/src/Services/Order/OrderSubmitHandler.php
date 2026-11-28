@@ -228,7 +228,9 @@ class OrderSubmitHandler
                 }
             });
         } catch (\RuntimeException $e) {
-            return $this->error($e->getMessage());
+            $this->modx->log(modX::LOG_LEVEL_ERROR, '[OrderSubmitHandler] ' . $e->getMessage());
+
+            return $this->error('ms3_err_order_num_save');
         } catch (\Throwable $e) {
             $this->modx->log(modX::LOG_LEVEL_ERROR, '[OrderSubmitHandler] ' . $e->getMessage());
             return $this->error('ms3_err_order_num_save');

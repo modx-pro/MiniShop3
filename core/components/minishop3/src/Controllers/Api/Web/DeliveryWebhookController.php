@@ -114,7 +114,8 @@ class DeliveryWebhookController
         };
 
         return Response::error(
-            $this->lexicon($exception->getLexiconKey(), $exception->getPlaceholders(), $exception->getMessage()),
+            // No exception text fallback: public webhook responses stay generic (#931).
+            $this->lexicon($exception->getLexiconKey(), $exception->getPlaceholders()),
             $status,
             null,
             $errorCode

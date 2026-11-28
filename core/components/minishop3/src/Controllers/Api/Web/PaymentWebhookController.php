@@ -108,7 +108,8 @@ class PaymentWebhookController
         };
         $message = $this->modx->lexicon($exception->getLexiconKey(), $exception->getPlaceholders());
         if (!is_string($message) || $message === '') {
-            $message = $exception->getMessage();
+            // Never expose exception text to a public webhook caller (#931).
+            $message = $exception->getLexiconKey();
         }
 
         return Response::error($message, $status, null, $errorCode);
