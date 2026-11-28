@@ -301,17 +301,20 @@ class ServiceRegistryFactories
      */
     private static function pdo(modX $modx, string $service = 'MiniShop3'): \PDO
     {
-        if ($modx->pdo instanceof \PDO) {
-            return $modx->pdo;
+        $pdo = self::livePdo($modx->pdo);
+        if ($pdo !== null) {
+            return $pdo;
         }
 
-        // Cheap no-op when the connection is already live.
-        if (method_exists($modx, 'connect')) {
-            $modx->connect();
-        }
+        // Cheap no-op when the connection is already live. MODX 3 always has
+        // connect() via xPDO, so no method_exists() guard is needed.
+        $modx->connect();
 
-        if ($modx->pdo instanceof \PDO) {
-            return $modx->pdo;
+        // Re-read through a separate scope: PHPStan cannot know that connect()
+        // mutates the property, and narrowing it here would be stale.
+        $pdo = self::livePdo($modx->pdo);
+        if ($pdo !== null) {
+            return $pdo;
         }
 
         $connection = $modx->getConnection();
@@ -320,5 +323,10 @@ class ServiceRegistryFactories
         }
 
         throw new \RuntimeException($service . ' requires MODX PDO');
+    }
+
+    private static function livePdo(mixed $pdo): ?\PDO
+    {
+        return $pdo instanceof \PDO ? $pdo : null;
     }
 }
