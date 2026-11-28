@@ -24,7 +24,7 @@ $assertTrue = static function (bool $condition, string $case) use ($fail): void 
 
 $schema = (string) file_get_contents($component . '/schema/minishop3.mysql.schema.xml');
 $assertTrue(
-    str_contains($schema, '<aggregate alias="Products" class="MiniShop3\Model\msProductData" local="id" foreign="vendor_id" cardinality="many" owner="foreign"/>'),
+    str_contains($schema, '<aggregate alias="Products" class="MiniShop3\Model\msProductData" local="id" foreign="vendor_id" cardinality="many" owner="local"/>'),
     'schema declares Products aggregate on msVendor pointing to msProductData'
 );
 
@@ -54,6 +54,10 @@ $assertTrue(
 $assertTrue(
     str_contains($productsBlock, "'cardinality' => 'many',"),
     'Products aggregate cardinality is many'
+);
+$assertTrue(
+    str_contains($productsBlock, "'owner' => 'local',"),
+    'Products aggregate owner must be local: vendor_id lives on msProductData'
 );
 
 fwrite(STDOUT, "OK VendorProductsRelationContractTest\n");

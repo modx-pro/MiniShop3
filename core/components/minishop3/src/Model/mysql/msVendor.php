@@ -108,7 +108,8 @@ class msVendor extends \MiniShop3\Model\msVendor
                         'local' => 'id',
                         'foreign' => 'vendor_id',
                         'cardinality' => 'many',
-                        'owner' => 'foreign',
+                        // FK lives on the foreign class (msProductData.vendor_id).
+                        'owner' => 'local',
                     ],
                 'Resource' =>
                     [
