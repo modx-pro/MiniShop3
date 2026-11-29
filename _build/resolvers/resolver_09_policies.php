@@ -58,6 +58,29 @@ if (!$overridePermission instanceof modAccessPermission) {
     $modx->log(modX::LOG_LEVEL_INFO, '[MiniShop3] Added msorder_inventory_override to the policy template');
 }
 
+// #895: permissions added after the template shipped must be registered on
+// upgrade too, otherwise the manager policy editor cannot show or toggle them.
+foreach (['mscustomer_list', 'mscustomer_view', 'mscustomer_save', 'mscustomer_remove'] as $permission) {
+    $existing = $modx->getObject(modAccessPermission::class, [
+        'template' => $templateId,
+        'name' => $permission,
+    ]);
+    if ($existing instanceof modAccessPermission) {
+        continue;
+    }
+
+    $record = $modx->newObject(modAccessPermission::class);
+    $record->fromArray([
+        'template' => $templateId,
+        'name' => $permission,
+        'description' => $permission,
+        'value' => true,
+    ], '', true, true);
+    if (!$record->save()) {
+        $modx->log(modX::LOG_LEVEL_ERROR, "[MiniShop3] Failed to register {$permission} in the policy template");
+    }
+}
+
 foreach ($definitions as $name => $data) {
     /** @var modAccessPolicy|null $policy */
     $policy = $modx->getObject(modAccessPolicy::class, ['name' => $name]);

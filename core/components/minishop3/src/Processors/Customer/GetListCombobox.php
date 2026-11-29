@@ -13,6 +13,7 @@ class GetListCombobox extends GetListProcessor
 {
     use CustomerFieldAllowlistTrait;
 
+    public $permission = 'mscustomer_list';
     public $classKey = msCustomer::class;
     public $languageTopics = ['customer'];
     public $defaultSortField = 'id';

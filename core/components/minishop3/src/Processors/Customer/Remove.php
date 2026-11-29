@@ -10,7 +10,7 @@ class Remove extends RemoveProcessor
 {
     public $classKey = msCustomer::class;
     public $languageTopics = ['minishop3:default'];
-    public $permission = 'msorder_remove';
+    public $permission = 'mscustomer_remove';
     public int $customerId = 0;
 
     public function process()

@@ -16,7 +16,7 @@ class GetList extends GetListProcessor
     public $languageTopics = ['default', 'minishop3:manager'];
     public $defaultSortField = 'id';
     public $defaultSortDirection = 'DESC';
-    public $permission = 'msorder_list';
+    public $permission = 'mscustomer_list';
     /** @var  xPDOQuery $query */
     protected $query;
 

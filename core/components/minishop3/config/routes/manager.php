@@ -188,7 +188,10 @@ $router->group('/api/mgr', function ($router) use ($modx) {
             $controller = new \MiniShop3\Controllers\Api\ReferencesController($modx);
             return $controller->searchCustomers($params);
         }, [
-            new AnyPermissionMiddleware($modx, ['msorder_list', 'msorder_view', 'msorder_save'])
+            new AnyPermissionMiddleware($modx, [
+            'msorder_list', 'msorder_view', 'msorder_save',
+            'mscustomer_list', 'mscustomer_view', 'mscustomer_save',
+        ])
         ]);
 
     }, [
@@ -228,7 +231,7 @@ $router->group('/api/mgr', function ($router) use ($modx) {
         new PermissionMiddleware($modx, 'mssetting_save')
     ]);
 
-    // Customers: permissions align with legacy Customer* processors (#378)
+    // Customers: dedicated mscustomer_* permissions (#895)
     $router->group('/customers', function ($router) use ($modx) {
         $router->get('', function ($params) use ($modx) {
             $allParams = array_merge($_GET, $params);
@@ -236,7 +239,7 @@ $router->group('/api/mgr', function ($router) use ($modx) {
             $controller = new \MiniShop3\Controllers\Api\Manager\CustomersController($modx);
             return $controller->getList($allParams);
         }, [
-            new PermissionMiddleware($modx, 'msorder_list')
+            new PermissionMiddleware($modx, 'mscustomer_list')
         ]);
         // Bulk delete - must be before /{id} route
         $router->delete('/bulk', function ($params) use ($modx) {
@@ -246,13 +249,13 @@ $router->group('/api/mgr', function ($router) use ($modx) {
             $controller = new \MiniShop3\Controllers\Api\Manager\CustomersController($modx);
             return $controller->bulkDelete($data);
         }, [
-            new PermissionMiddleware($modx, 'msorder_remove')
+            new PermissionMiddleware($modx, 'mscustomer_remove')
         ]);
         $router->get('/{id}', function ($params) use ($modx) {
             $controller = new \MiniShop3\Controllers\Api\Manager\CustomersController($modx);
             return $controller->get($params);
         }, [
-            new PermissionMiddleware($modx, 'msorder_view')
+            new PermissionMiddleware($modx, 'mscustomer_view')
         ]);
 
         $router->put('/{id}', function ($params) use ($modx) {
@@ -263,19 +266,19 @@ $router->group('/api/mgr', function ($router) use ($modx) {
             $controller = new \MiniShop3\Controllers\Api\Manager\CustomersController($modx);
             return $controller->update($data);
         }, [
-            new PermissionMiddleware($modx, 'msorder_save')
+            new PermissionMiddleware($modx, 'mscustomer_save')
         ]);
         $router->delete('/{id}', function ($params) use ($modx) {
             $controller = new \MiniShop3\Controllers\Api\Manager\CustomersController($modx);
             return $controller->delete($params);
         }, [
-            new PermissionMiddleware($modx, 'msorder_remove')
+            new PermissionMiddleware($modx, 'mscustomer_remove')
         ]);
         $router->get('/{id}/addresses', function ($params) use ($modx) {
             $controller = new \MiniShop3\Controllers\Api\Manager\CustomerAddressesController($modx);
             return $controller->getList($params);
         }, [
-            new PermissionMiddleware($modx, 'msorder_list')
+            new PermissionMiddleware($modx, 'mscustomer_list')
         ]);
         $router->post('/{id}/addresses', function ($params) use ($modx) {
             $input = file_get_contents('php://input');
@@ -285,7 +288,7 @@ $router->group('/api/mgr', function ($router) use ($modx) {
             $controller = new \MiniShop3\Controllers\Api\Manager\CustomerAddressesController($modx);
             return $controller->create($data);
         }, [
-            new PermissionMiddleware($modx, 'msorder_save')
+            new PermissionMiddleware($modx, 'mscustomer_save')
         ]);
         $router->put('/{id}/addresses/{address_id}', function ($params) use ($modx) {
             $input = file_get_contents('php://input');
@@ -296,7 +299,7 @@ $router->group('/api/mgr', function ($router) use ($modx) {
             $controller = new \MiniShop3\Controllers\Api\Manager\CustomerAddressesController($modx);
             return $controller->update($data);
         }, [
-            new PermissionMiddleware($modx, 'msorder_save')
+            new PermissionMiddleware($modx, 'mscustomer_save')
         ]);
         $router->delete('/{id}/addresses/{address_id}', function ($params) use ($modx) {
             $params['address_id'] = $params['address_id'] ?? null;
@@ -304,7 +307,7 @@ $router->group('/api/mgr', function ($router) use ($modx) {
             $controller = new \MiniShop3\Controllers\Api\Manager\CustomerAddressesController($modx);
             return $controller->delete($params);
         }, [
-            new PermissionMiddleware($modx, 'msorder_remove')
+            new PermissionMiddleware($modx, 'mscustomer_remove')
         ]);
     });
 
@@ -641,30 +644,30 @@ $router->group('/api/mgr', function ($router) use ($modx) {
             $allParams = array_merge($_GET, $params);
             return (new \MiniShop3\Controllers\Api\Manager\CustomerGroupsController($modx))->getList($allParams);
         }, [
-            new PermissionMiddleware($modx, 'msorder_list'),
+            new PermissionMiddleware($modx, 'mscustomer_list'),
         ]);
         $router->post('', function () use ($modx) {
             $data = json_decode(file_get_contents('php://input'), true) ?: [];
             return (new \MiniShop3\Controllers\Api\Manager\CustomerGroupsController($modx))->create($data);
         }, [
-            new PermissionMiddleware($modx, 'msorder_save'),
+            new PermissionMiddleware($modx, 'mscustomer_save'),
         ]);
         $router->get('/{id}', function ($params) use ($modx) {
             return (new \MiniShop3\Controllers\Api\Manager\CustomerGroupsController($modx))->get($params);
         }, [
-            new PermissionMiddleware($modx, 'msorder_view'),
+            new PermissionMiddleware($modx, 'mscustomer_view'),
         ]);
         $router->put('/{id}', function ($params) use ($modx) {
             $data = json_decode(file_get_contents('php://input'), true) ?: [];
             $data['id'] = $params['id'] ?? null;
             return (new \MiniShop3\Controllers\Api\Manager\CustomerGroupsController($modx))->update($data);
         }, [
-            new PermissionMiddleware($modx, 'msorder_save'),
+            new PermissionMiddleware($modx, 'mscustomer_save'),
         ]);
         $router->delete('/{id}', function ($params) use ($modx) {
             return (new \MiniShop3\Controllers\Api\Manager\CustomerGroupsController($modx))->delete($params);
         }, [
-            new PermissionMiddleware($modx, 'msorder_remove'),
+            new PermissionMiddleware($modx, 'mscustomer_remove'),
         ]);
     });
 
@@ -1100,6 +1103,9 @@ $router->group('/api/mgr', function ($router) use ($modx) {
             'msorder_list',
             'msorder_view',
             'msorder_save',
+            'mscustomer_list',
+            'mscustomer_view',
+            'mscustomer_save',
             'msproduct_save',
             'mscategory_save',
             'mssetting_list',

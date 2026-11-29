@@ -11,7 +11,7 @@ class Get extends GetProcessor
 
     public $classKey = msCustomer::class;
     public $languageTopics = ['minishop3:default'];
-    public $permission = 'msorder_view';
+    public $permission = 'mscustomer_view';
 
 
     /**
