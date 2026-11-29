@@ -1,0 +1,124 @@
+name: Browser E2E
+
+on:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 4 * * 1'
+
+jobs:
+  e2e-smoke:
+    name: UI smoke E2E
+    runs-on: ubuntu-latest
+    # Requires an isolated MODX instance provisioned via repository vars/secrets.
+    if: ${{ vars.MS3_E2E_BASE_URL != '' }}
+    defaults:
+      run:
+        working-directory: vueManager
+    env:
+      MS3_E2E_BASE_URL: ${{ vars.MS3_E2E_BASE_URL }}
+      MS3_E2E_MANAGER_PATH: ${{ vars.MS3_E2E_MANAGER_PATH || '/manager/index.php' }}
+      MS3_E2E_MANAGER_USER: ${{ secrets.MS3_E2E_MANAGER_USER }}
+      MS3_E2E_MANAGER_PASSWORD: ${{ secrets.MS3_E2E_MANAGER_PASSWORD }}
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check E2E credentials
+        id: envcheck
+        run: |
+          if [ -n "$MS3_E2E_MANAGER_USER" ] && [ -n "$MS3_E2E_MANAGER_PASSWORD" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "E2E secrets are not configured; skipping Browser E2E."
+          fi
+
+      - uses: actions/setup-node@v5
+        if: steps.envcheck.outputs.ready == 'true'
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: vueManager/package-lock.json
+
+      - if: steps.envcheck.outputs.ready == 'true'
+        run: npm ci
+
+      - if: steps.envcheck.outputs.ready == 'true'
+        run: npx playwright install --with-deps chromium
+
+      - name: Playwright smoke (auth + Manager + Storefront)
+        if: steps.envcheck.outputs.ready == 'true'
+        run: npm run test:e2e
+
+      - name: Upload E2E artifacts
+        if: always() && steps.envcheck.outputs.ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-smoke-artifacts
+          # Never upload e2e/.auth: it contains a live manager session.
+          path: |
+            vueManager/e2e/artifacts/
+            vueManager/e2e/report/
+          retention-days: 14
+
+  e2e-visual:
+    name: Visual regression
+    runs-on: ubuntu-latest
+    # Stable environment + committed baselines are required for screenshots.
+    if: ${{ vars.MS3_E2E_BASE_URL != '' && vars.MS3_E2E_VISUAL_BASELINE == 'true' && (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') }}
+    defaults:
+      run:
+        working-directory: vueManager
+    env:
+      MS3_E2E_BASE_URL: ${{ vars.MS3_E2E_BASE_URL }}
+      MS3_E2E_MANAGER_PATH: ${{ vars.MS3_E2E_MANAGER_PATH || '/manager/index.php' }}
+      MS3_E2E_MANAGER_USER: ${{ secrets.MS3_E2E_MANAGER_USER }}
+      MS3_E2E_MANAGER_PASSWORD: ${{ secrets.MS3_E2E_MANAGER_PASSWORD }}
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check E2E credentials
+        id: envcheck
+        run: |
+          if [ -n "$MS3_E2E_MANAGER_USER" ] && [ -n "$MS3_E2E_MANAGER_PASSWORD" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "E2E secrets are not configured; skipping visual regression."
+          fi
+
+      - name: Require committed visual baselines
+        if: steps.envcheck.outputs.ready == 'true'
+        run: |
+          if [ ! -f vueManager/e2e/visual/products.png ]; then
+            echo "Generate baselines with 'npm run test:e2e:visual:update' on the stable test stand and commit them."
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v5
+        if: steps.envcheck.outputs.ready == 'true'
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: vueManager/package-lock.json
+
+      - if: steps.envcheck.outputs.ready == 'true'
+        run: npm ci
+
+      - if: steps.envcheck.outputs.ready == 'true'
+        run: npx playwright install --with-deps chromium
+
+      - name: Visual regression
+        if: steps.envcheck.outputs.ready == 'true'
+        run: npm run test:e2e:visual
+
+      - name: Upload screenshot diff and traces
+        if: always() && steps.envcheck.outputs.ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-visual-artifacts
+          path: |
+            vueManager/e2e/artifacts/
+            vueManager/e2e/report/
+            vueManager/e2e/visual/**/*.png
+          retention-days: 30

@@ -20,6 +20,10 @@
     "lint:all": "npm run lint && npm run format:check && npm run lint:scss",
     "lint:scss": "stylelint \"src/**/*.scss\" --fix",
     "test": "vitest run",
+    "test:e2e": "playwright test --grep-invert @visual",
+    "test:e2e:visual": "playwright test --grep @visual",
+    "test:e2e:visual:update": "playwright test --grep @visual --update-snapshots",
+    "test:e2e:install": "playwright install --with-deps chromium",
     "test:watch": "vitest",
     "test:utils": "vitest run src/utils/formatLocalDateYmd.test.js"
   },
@@ -38,6 +42,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.20.0",
+    "@playwright/test": "^1.65.1",
     "@vitejs/plugin-vue": "^5.2.1",
     "@vue/test-utils": "^2.4.11",
     "eslint": "^9.20.1",
