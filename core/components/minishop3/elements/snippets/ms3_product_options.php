@@ -25,7 +25,7 @@ if (!empty($input) && empty($product)) {
 // $product from snippet props may be an id (int|string) or an object, not an msProduct yet.
 // The snippet can also be called outside of a resource context, where $modx->resource is null.
 $_ms3RequestedId = empty($product) ? 0 : \MiniShop3\Utils\SnippetProductResolver::resolveId($product);
-$_ms3ResourceId = \MiniShop3\Utils\SnippetProductResolver::resolveId($modx->resource ?? null);
+$_ms3ResourceId = \MiniShop3\Utils\SnippetProductResolver::resolveId(\MiniShop3\Utils\SnippetProductResolver::currentResource($modx));
 $_ms3LoadedById = !$product instanceof msProduct
     && $_ms3RequestedId > 0
     && $_ms3RequestedId !== $_ms3ResourceId;

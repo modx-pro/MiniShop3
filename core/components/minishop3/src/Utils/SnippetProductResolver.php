@@ -10,6 +10,16 @@ use MiniShop3\Model\msProduct;
  */
 final class SnippetProductResolver
 {
+    /**
+     * Current resource from a possibly missing resource context (#858).
+     *
+     * @param mixed $modx modX instance or a lightweight test double
+     */
+    public static function currentResource($modx): mixed
+    {
+        return is_object($modx) ? ($modx->resource ?? null) : null;
+    }
+
     /** @param mixed $product */
     public static function resolveId($product): int
     {

@@ -43,9 +43,9 @@ $pdoFetch->addTime('pdoTools loaded.');
 $link = $scriptProperties['link'] ?? null;
 if (empty($link) && (!isset($parents) || $parents === '')) {
     // The snippet may be called outside a resource context (#858).
-    $scriptProperties['parents'] = is_object($modx->resource ?? null)
-        ? \MiniShop3\Utils\SnippetProductResolver::resolveId($modx->resource)
-        : 0;
+    $scriptProperties['parents'] = \MiniShop3\Utils\SnippetProductResolver::resolveId(
+        \MiniShop3\Utils\SnippetProductResolver::currentResource($modx)
+    );
 }
 // Disable parents filtering when using link
 if (!empty($link)) {

@@ -86,6 +86,11 @@ namespace MiniShop3 {
 namespace MiniShop3\Utils {
     final class SnippetProductResolver
     {
+        public static function currentResource($modx): mixed
+        {
+            return is_object($modx) ? ($modx->resource ?? null) : null;
+        }
+
         public static function resolveId($product): int
         {
             if (is_object($product)) {
