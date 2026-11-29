@@ -99,10 +99,19 @@ foreach ($modx->getIterator(modAccessPolicy::class) as $policy) {
         // Remove only keys this resolver added that still hold the value it
         // wrote; an administrator's later edit must survive uninstall.
         foreach ($tracked[$policyId] ?? [] as $permission => $value) {
-            if (array_key_exists($permission, $data) && $data[$permission] === $value) {
+            if (!array_key_exists($permission, $data)) {
+                // Already gone (e.g. by an admin): nothing to clean up.
+                unset($tracked[$policyId][$permission]);
+                continue;
+            }
+            if ($data[$permission] === $value) {
                 unset($data[$permission]);
                 $pending[$permission] = $value;
+                continue;
             }
+            // The admin changed the value: it is no longer our grant, so stop
+            // tracking it to avoid stripping it on a later uninstall cycle.
+            unset($tracked[$policyId][$permission]);
         }
     } else {
         foreach ($map as $legacy => $permission) {

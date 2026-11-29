@@ -235,6 +235,25 @@ namespace {
         $fail('uninstall must not remove an explicit administrator value');
     }
 
+    // Grant -> admin edit -> uninstall: an edited value is not our grant and
+    // must stay, with its provenance dropped.
+    $edited = new modAccessPolicy([
+        'id' => 4,
+        'name' => 'Edited',
+        'data' => ['msorder_save' => true],
+    ]);
+    [$modx3] = $makeModx([$edited]);
+    $run($modx3, xPDOTransport::ACTION_UPGRADE);
+    $edited->set('data', array_merge($edited->get('data'), ['mscustomer_save' => false]));
+    $run($modx3, xPDOTransport::ACTION_UNINSTALL);
+    if (($edited->get('data')['mscustomer_save'] ?? null) !== false) {
+        $fail('admin-edited permission must survive uninstall');
+    }
+    $trackingAfter = json_decode((string) $modx3->setting?->get('value'), true);
+    if (is_array($trackingAfter) && isset($trackingAfter['4']['mscustomer_save'])) {
+        $fail('provenance for an admin-edited permission must be dropped');
+    }
+
     fwrite(STDOUT, "OK CustomerPermissionResolverTest (#895)\n");
     exit(0);
 }
