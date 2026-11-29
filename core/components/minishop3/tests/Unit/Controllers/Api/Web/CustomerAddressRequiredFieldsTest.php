@@ -18,6 +18,8 @@ use PHPUnit\Framework\TestCase;
 if (!class_exists(modX::class, false)) {
     require_once dirname(__DIR__, 4) . '/stubs/ModxStub.php';
 }
+// tests/stubs is lowercase; PSR-4 looks for tests/Stubs and fails on Linux CI.
+require_once dirname(__DIR__, 4) . '/stubs/FakeMsCustomer.php';
 
 final class CustomerAddressRequiredFieldsTest extends TestCase
 {
