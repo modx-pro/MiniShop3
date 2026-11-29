@@ -133,7 +133,7 @@ if (!empty($sortOptionValues)) {
     $sortable = $options;
     $scalars = [];
     foreach ($sortable as $key => $option) {
-        if (array_key_exists('value', $option) && !is_array($option['value'])) {
+        if (in_array('value', array_keys($option), true) && !is_array($option['value'])) {
             $scalars[$key] = true;
             $sortable[$key]['value'] = [$option['value']];
         }
