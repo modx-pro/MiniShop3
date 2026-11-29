@@ -179,7 +179,8 @@ class ServiceRegistryFactories
                 return new $class(
                     $modx,
                     self::ms3($modx),
-                    $services->get('ms3_order_number_generator')
+                    $services->get('ms3_order_number_generator'),
+                    $services->get('ms3_manager_order_cost_recalculator')
                 );
             },
 

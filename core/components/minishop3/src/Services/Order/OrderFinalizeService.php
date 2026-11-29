@@ -31,12 +31,38 @@ class OrderFinalizeService
     protected modX $modx;
     protected MiniShop3 $ms3;
     protected OrderNumberGenerator $numberGenerator;
+    protected ?ManagerOrderCostRecalculator $costRecalculator = null;
 
-    public function __construct(modX $modx, MiniShop3 $ms3, ?OrderNumberGenerator $numberGenerator = null)
-    {
+    public function __construct(
+        modX $modx,
+        MiniShop3 $ms3,
+        ?OrderNumberGenerator $numberGenerator = null,
+        ?ManagerOrderCostRecalculator $costRecalculator = null
+    ) {
         $this->modx = $modx;
         $this->ms3 = $ms3;
         $this->numberGenerator = $numberGenerator ?? new OrderNumberGenerator($modx);
+        $this->costRecalculator = $costRecalculator;
+    }
+
+    /**
+     * Cost recalculation must use the registered DI service (#1103): addons
+     * override it for custom delivery providers, and the manual recalculate
+     * button already does so. Direct instantiation stays as a BC fallback.
+     */
+    protected function costRecalculator(): ManagerOrderCostRecalculator
+    {
+        if ($this->costRecalculator === null) {
+            if ($this->modx->services->has('ms3_manager_order_cost_recalculator')) {
+                /** @var ManagerOrderCostRecalculator $service */
+                $service = $this->modx->services->get('ms3_manager_order_cost_recalculator');
+                $this->costRecalculator = $service;
+            } else {
+                $this->costRecalculator = new ManagerOrderCostRecalculator($this->modx, $this->ms3);
+            }
+        }
+
+        return $this->costRecalculator;
     }
 
     /**
@@ -423,7 +449,7 @@ class OrderFinalizeService
      */
     protected function calculateCosts(msOrder $order, array $options = []): array
     {
-        $recalculator = new ManagerOrderCostRecalculator($this->modx, $this->ms3);
+        $recalculator = $this->costRecalculator();
         $costOptions = [];
         if (isset($options['cost_mode'])) {
             $costOptions['mode'] = $options['cost_mode'];
