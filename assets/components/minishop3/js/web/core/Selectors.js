@@ -73,7 +73,7 @@ function resolveCartRenderRoot (configuredSelector, token, claimed) {
 
   const warn = (target) => {
     const identities = (claimed && claimed.size ? Array.from(claimed) : []).map(
-      node => node.id || node.className || node.tagName
+      node => node.id || node.className || node.tagName,
     ).sort().join('|')
     const key = `${token}\u0000${selector}\u0000${target}\u0000${identities}`
     if (warnedCartRenderTokens.has(key)) {
