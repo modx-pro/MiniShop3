@@ -3,6 +3,7 @@
 namespace MiniShop3\Services\Inventory;
 
 use MiniShop3\MiniShop3;
+use MiniShop3\Model\msProduct;
 use MODX\Revolution\modX;
 
 /**
@@ -480,9 +481,25 @@ class ProductStockInventory implements InventoryServiceInterface, AdjustableInve
 
     private function insufficient(InventoryKey $key, float $qty): InventoryException
     {
+        $name = '#' . $key->productId;
+        if (isset($this->ms3->modx) && is_object($this->ms3->modx)) {
+            $modx = $this->ms3->modx;
+            if (method_exists($modx, 'getObject')) {
+                $product = $modx->getObject(msProduct::class, $key->productId);
+                if (is_object($product) && method_exists($product, 'get')) {
+                    $name = (string) $product->get('pagetitle');
+                }
+            }
+        }
+
         return new InventoryException(
             'ms3_err_inventory_insufficient',
-            ['id' => $key->productId, 'qty' => $qty]
+            [
+                'id' => $key->productId,
+                'name' => $name,
+                'available' => $this->store->getAvailable($key->productId),
+                'qty' => $qty,
+            ]
         );
     }
 

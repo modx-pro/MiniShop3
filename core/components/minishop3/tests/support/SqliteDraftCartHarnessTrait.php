@@ -9,6 +9,7 @@ use MiniShop3\MiniShop3;
 use MiniShop3\Model\msOrder;
 use MiniShop3\Model\msOrderProduct;
 use MiniShop3\Model\msProduct;
+use MiniShop3\Services\Cart\CartInventoryGuard;
 use MiniShop3\Services\Cart\CartItemManager;
 use MiniShop3\Services\Order\OrderDraftManager;
 use MiniShop3\Services\Order\OrderService;
@@ -26,7 +27,8 @@ trait SqliteDraftCartHarnessTrait
     protected function makeSqliteDraftCart(
         OrderProductSqliteStore $store,
         RecordingMsOrder $draft,
-        SqliteDraftCartProduct $product
+        SqliteDraftCartProduct $product,
+        ?CartInventoryGuard $inventoryGuard = null
     ): Cart {
         $utils = new class {
             public function success(string $message = '', array $data = [], array $placeholders = []): array
@@ -214,6 +216,6 @@ trait SqliteDraftCartHarnessTrait
             }
         );
 
-        return new SqliteHarnessCart($ms3, $itemManager, $draftManager);
+        return new SqliteHarnessCart($ms3, $itemManager, $draftManager, $inventoryGuard);
     }
 }

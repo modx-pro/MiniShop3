@@ -5,6 +5,7 @@ namespace MiniShop3\Controllers\Cart;
 use MiniShop3\MiniShop3;
 use MiniShop3\Model\msOrder;
 use MiniShop3\Services\Cart\CartDraftContext;
+use MiniShop3\Services\Cart\CartInventoryGuard;
 use MiniShop3\Services\Cart\CartItemManager;
 use MiniShop3\Services\Cart\CartMutationHandler;
 use MiniShop3\Services\Order\OrderDraftManager;
@@ -51,6 +52,7 @@ class Cart
     protected OrderDraftManager $draftManager;
     protected CartItemManager $itemManager;
     protected CartMutationHandler $mutationHandler;
+    protected ?CartInventoryGuard $inventoryGuard = null;
     protected ?OrderLogService $orderLog = null;
 
     public function __construct(MiniShop3 $ms3, array $config = [])
@@ -79,6 +81,20 @@ class Cart
             fn() => new CartItemManager($this->modx, $this->ms3)
         );
 
+        $this->inventoryGuard = $this->getServiceFromDI(
+            'ms3_cart_inventory_guard',
+            function (): ?CartInventoryGuard {
+                if (!$this->modx->services->has('ms3_inventory')) {
+                    return null;
+                }
+
+                return new CartInventoryGuard(
+                    $this->modx,
+                    $this->modx->services->get('ms3_inventory')
+                );
+            }
+        );
+
         $this->mutationHandler = $this->getServiceFromDI(
             'ms3_cart_mutation_handler',
             fn() => new CartMutationHandler(
@@ -86,7 +102,8 @@ class Cart
                 $this->ms3,
                 $this->draftManager,
                 $this->itemManager,
-                $this->getOrderLog()
+                $this->getOrderLog(),
+                $this->inventoryGuard
             )
         );
     }

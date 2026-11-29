@@ -22,6 +22,9 @@ $_lang['ms3_cart_add_success'] = 'Товар успешно добавлен в 
 $_lang['ms3_cart_add_err_id'] = 'Ошибка добавления в корзину: не указан идентификатор товара';
 $_lang['ms3_cart_add_err_nf'] = 'Ошибка добавления в корзину: товар не найден';
 $_lang['ms3_cart_add_err_count'] = 'Ошибка добавления в корзину: неверное количество "[[+count]]"';
+$_lang['ms3_cart_err_inventory'] = 'Доступно только [[+available]] шт. товара «[[+name]]».';
+$_lang['ms3_cart_err_inventory_in_cart'] = 'Доступно только [[+available]] шт. товара «[[+name]]», в корзине уже [[+in_cart]] шт.';
+$_lang['ms3_cart_err_inventory_event'] = 'Товар «[[+name]]» нельзя добавить: правило проверки остатка отклонило изменение.';
 $_lang['ms3_err_cart_options'] = 'options должен быть объектом или JSON-строкой';
 
 $_lang['ms3_cart_remove_success'] = 'Товар успешно удалён из корзины';

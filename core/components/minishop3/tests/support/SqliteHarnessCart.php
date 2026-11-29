@@ -6,6 +6,7 @@ namespace MiniShop3\Tests\Support;
 
 use MiniShop3\Controllers\Cart\Cart;
 use MiniShop3\MiniShop3;
+use MiniShop3\Services\Cart\CartInventoryGuard;
 use MiniShop3\Services\Cart\CartItemManager;
 use MiniShop3\Services\Cart\CartMutationHandler;
 use MiniShop3\Services\Order\OrderDraftManager;
@@ -19,7 +20,8 @@ final class SqliteHarnessCart extends Cart
     public function __construct(
         MiniShop3 $ms3,
         CartItemManager $itemManager,
-        OrderDraftManager $draftManager
+        OrderDraftManager $draftManager,
+        ?CartInventoryGuard $inventoryGuard = null
     ) {
         $this->ms3 = $ms3;
         $this->modx = $ms3->modx;
@@ -30,7 +32,8 @@ final class SqliteHarnessCart extends Cart
             $this->ms3,
             $this->draftManager,
             $this->itemManager,
-            $this->getOrderLog()
+            $this->getOrderLog(),
+            $inventoryGuard
         );
     }
 
