@@ -47,6 +47,7 @@ assets/customScript.js
 !changelogs/*.md
 !.github/**/*.md
 !core/components/minishop3/tests/**/*.md
+!vueManager/e2e/README.md
 
 # Environment
 .env
@@ -67,3 +68,8 @@ tmpclaude-*
 
 # PHPUnit
 core/components/minishop3/.phpunit.cache/
+
+# Playwright E2E artifacts (#822)
+vueManager/e2e/.auth/
+vueManager/e2e/artifacts/
+vueManager/e2e/report/

@@ -81,8 +81,18 @@ export default [
   },
 
   {
+    name: 'e2e/node-files',
+    files: ['e2e/**/*.mjs', 'playwright.config.mjs'],
+    languageOptions: {
+      globals: {
+        process: 'readonly',
+      },
+    },
+  },
+
+  {
     name: 'app/files-to-ignore',
-    ignores: ['**/dist/**', '**/dist-ssr/**', '**/coverage/**'],
+    ignores: ['**/dist/**', '**/dist-ssr/**', '**/coverage/**', 'e2e/artifacts/**', 'e2e/report/**', 'e2e/.auth/**'],
   },
 
   js.configs.recommended,
