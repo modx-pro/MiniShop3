@@ -6,7 +6,9 @@ import draggable from 'vuedraggable'
 
 import { useGroupedToast, useUiGroup } from '../composables/uiGroup.js'
 import { useCategoryProductsInlineEdit } from '../composables/useCategoryProductsInlineEdit.js'
+import { useSelectAll } from '../composables/useSelectAll.js'
 import { useSelection } from '../composables/useSelection.js'
+import { useSelectionReset } from '../composables/useSelectionReset.js'
 import { useStaleRequestGuard } from '../composables/useStaleRequestGuard.js'
 import {
   GridColumnEditorType,
@@ -39,6 +41,7 @@ const {
   processing: bulkProcessing,
   clearSelection,
   confirmBulkDelete,
+  isSelected,
 } = useSelection({
   entityName: 'product',
   uiGroup: UI_GROUP,
@@ -58,6 +61,7 @@ const filters = ref({})
 const { runGuarded } = useStaleRequestGuard()
 const loading = ref(false)
 const products = ref([])
+const selectAll = useSelectAll(products, selectedItems, isSelected)
 const totalRecords = ref(0)
 const ROWS_STORAGE_KEY = 'ms3_category_products_rows'
 const rowsPerPageOptions = [10, 20, 25, 50, 100]
@@ -69,7 +73,6 @@ const nested = ref(false)
 const dragEnabled = ref(true)
 const sortField = ref('menuindex')
 const sortOrder = ref(1)
-const selectAll = ref(false)
 
 const referencePathsByKey = ref({})
 
@@ -426,6 +429,7 @@ function initFilterValues() {
  * Apply filters
  */
 function applyFilters() {
+  clearSelection()
   first.value = 0
   loadProducts()
 }
@@ -434,6 +438,7 @@ function applyFilters() {
  * Clear filters
  */
 function clearFilters() {
+  clearSelection()
   initFilterValues()
   first.value = 0
   loadProducts()
@@ -641,17 +646,6 @@ function onNestedChange() {
 }
 
 /**
- * Handle select all checkbox
- */
-function onSelectAllChange() {
-  if (selectAll.value) {
-    selectedItems.value = [...products.value]
-  } else {
-    selectedItems.value = []
-  }
-}
-
-/**
  * Handle header click for sorting
  */
 function onHeaderClick(column) {
@@ -727,6 +721,13 @@ function onRowsChange() {
   saveRowsPreference(rows.value)
   loadProducts()
 }
+
+// Selection belongs to the current page/category/data set (#1096).
+// Filter values are cleared only when filters are applied (applyFilters/clearFilters).
+useSelectionReset(
+  [first, rows, nested, sortField, sortOrder, () => props.categoryId],
+  clearSelection
+)
 
 // Watch for category ID changes
 watch(
@@ -916,7 +917,7 @@ onMounted(async () => {
                 <tr>
                   <th v-if="canDrag" style="width: 3rem"></th>
                   <th style="width: 3rem">
-                    <Checkbox v-model="selectAll" :binary="true" @change="onSelectAllChange" />
+                    <Checkbox v-model="selectAll" :binary="true" />
                   </th>
                   <th
                     v-for="column in columns.filter(c => c.visible)"
