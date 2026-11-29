@@ -132,7 +132,12 @@ $renderOutput = static function (array $outputData) use ($modx, $pdoFetch, $tpl,
 
     $output = $pdoFetch->getChunk($tpl, $outputData);
 
-    if (isset($modx->user) && $modx->user->hasSessionContext('mgr') && !empty($showLog)) {
+    // Untyped scope keeps the runtime guard meaningful for MODX variants
+    // where modX::$user may be uninitialized (#803).
+    $hasManagerSession = static function (mixed $modx): bool {
+        return isset($modx->user) && $modx->user->hasSessionContext('mgr');
+    };
+    if ($hasManagerSession($modx) && !empty($showLog)) {
         $output .= '<pre class="msCartLog">' . print_r($pdoFetch->getTime(), true) . '</pre>';
     }
 
