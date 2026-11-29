@@ -7,9 +7,8 @@ use xPDO\Om\xPDOSimpleObject;
 /**
  * Class msOptionGroup
  *
- * Group for product options, replacing the legacy `msOption.modcategory_id` reference to modCategory.
- * Provides a dedicated, MS3-owned grouping mechanism: cleaner admin UX (no modCategory clutter),
- * easier sort ordering, and decoupling from the MODX category tree (#10).
+ * Groups product options with a stable, MS3-owned identity: simple CRUD,
+ * deterministic sort ordering and no dependency on the MODX category tree.
  *
  * @property int $id
  * @property string $name

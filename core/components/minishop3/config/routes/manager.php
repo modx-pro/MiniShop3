@@ -668,7 +668,7 @@ $router->group('/api/mgr', function ($router) use ($modx) {
         ]);
     });
 
-    // Option groups (#10) — dedicated grouping model replacing legacy msOption.modcategory_id
+    // Option groups: dedicated grouping model for product options.
     $router->group('/option-groups', function ($router) use ($modx) {
         $router->put('/positions', function () use ($modx) {
             $data = json_decode(file_get_contents('php://input'), true) ?: [];
