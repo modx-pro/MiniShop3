@@ -108,15 +108,10 @@ class CustomerAddressController
             return Response::error($this->modx->lexicon('ms3_customer_err_not_authorized'), HttpStatus::UNAUTHORIZED);
         }
 
-        $input = $this->getRequestData();
+        $input = $this->normalizeAddressFields($this->getRequestData());
 
-        $required = ['name', 'city', 'street'];
-        $missing = [];
-        foreach ($required as $field) {
-            if (empty($input[$field])) {
-                $missing[$field] = $this->modx->lexicon('ms3_customer_err_field_required');
-            }
-        }
+        // name is an optional label: the storefront builds a display name from the address parts.
+        $missing = $this->missingRequiredFields($input);
         if ($missing !== []) {
             return Response::errorWithCode(
                 ApiErrorCode::VALIDATION_FAILED,
@@ -192,7 +187,19 @@ class CustomerAddressController
             return Response::error($this->modx->lexicon('ms3_customer_err_address_not_found'), HttpStatus::NOT_FOUND);
         }
 
-        $input = $this->getRequestData();
+        $input = $this->normalizeAddressFields($this->getRequestData());
+
+        // Reject only values supplied by this request: a legacy row whose
+        // required field is already invalid must remain editable (#816 review).
+        $missing = $this->invalidRequiredUpdates($input);
+        if ($missing !== []) {
+            return Response::errorWithCode(
+                ApiErrorCode::VALIDATION_FAILED,
+                $this->modx->lexicon('ms3_customer_err_field_required'),
+                HttpStatus::UNPROCESSABLE_ENTITY,
+                $missing,
+            );
+        }
 
         $fields = ['name', 'country', 'index', 'region', 'city', 'metro', 'street', 'building', 'entrance', 'floor', 'room', 'comment'];
         $hasChanges = false;
@@ -205,9 +212,9 @@ class CustomerAddressController
         }
 
         if ($hasChanges) {
-            // Merge current address data with input so hash is based on the full record
-            $mergedData = array_merge($address->toArray(), $input);
-            $addressHash = $this->generateAddressHash($mergedData);
+            // Fields were already set from the normalized input: hash the full
+            // stored record so raw/whitespace input cannot bypass dedup.
+            $addressHash = $this->generateAddressHash($address->toArray());
             $address->set('hash', $addressHash);
             $address->set('updatedon', date('Y-m-d H:i:s'));
 
@@ -348,14 +355,74 @@ class CustomerAddressController
      */
     protected function generateAddressHash(array $data): string
     {
-        $string = implode('|', [
-            $data['city'] ?? '',
-            $data['street'] ?? '',
-            $data['building'] ?? '',
-            $data['room'] ?? '',
-        ]);
+        $parts = [];
+        foreach (['city', 'street', 'building', 'room'] as $field) {
+            $value = $data[$field] ?? '';
+            $parts[] = is_scalar($value) ? trim((string) $value) : '';
+        }
 
-        return md5(mb_strtolower($string));
+        return md5(mb_strtolower(implode('|', $parts)));
+    }
+
+    /**
+     * Fields the storefront form and the API both require (#816).
+     *
+     * @param array<string, mixed> $data
+     * @return array<string, string>
+     */
+    protected function missingRequiredFields(array $data): array
+    {
+        return $this->invalidRequiredFields($data, true);
+    }
+
+    /**
+     * A partial update must not turn a required field invalid, but an already
+     * invalid legacy row must stay editable when the request leaves it alone.
+     *
+     * @param array<string, mixed> $input
+     * @return array<string, string>
+     */
+    protected function invalidRequiredUpdates(array $input): array
+    {
+        return $this->invalidRequiredFields($input, false);
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     * @return array<string, string>
+     */
+    private function invalidRequiredFields(array $data, bool $missingTreatedAsInvalid): array
+    {
+        $missing = [];
+        foreach (['city', 'street'] as $field) {
+            if (!$missingTreatedAsInvalid && !array_key_exists($field, $data)) {
+                continue;
+            }
+            $value = $data[$field] ?? null;
+            if (!is_scalar($value) || trim((string) $value) === '') {
+                $missing[$field] = $this->modx->lexicon('ms3_customer_err_field_required');
+            }
+        }
+
+        return $missing;
+    }
+
+    /**
+     * Trim scalar address fields once, before validation, hashing and storage,
+     * so whitespace variants do not create duplicate addresses (#816 review).
+     *
+     * @param array<string, mixed> $data
+     * @return array<string, mixed>
+     */
+    protected function normalizeAddressFields(array $data): array
+    {
+        foreach (['city', 'street'] as $field) {
+            if (isset($data[$field]) && is_string($data[$field])) {
+                $data[$field] = trim($data[$field]);
+            }
+        }
+
+        return $data;
     }
 
     /**
