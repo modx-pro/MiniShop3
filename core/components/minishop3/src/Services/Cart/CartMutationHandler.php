@@ -22,19 +22,23 @@ class CartMutationHandler
     protected OrderDraftManager $draftManager;
     protected CartItemManager $itemManager;
     protected OrderLogService $orderLog;
+    protected ?CartInventoryGuard $inventoryGuard;
 
     public function __construct(
         modX $modx,
         MiniShop3 $ms3,
         OrderDraftManager $draftManager,
         CartItemManager $itemManager,
-        OrderLogService $orderLog
+        OrderLogService $orderLog,
+        ?CartInventoryGuard $inventoryGuard = null
     ) {
         $this->modx = $modx;
         $this->ms3 = $ms3;
         $this->draftManager = $draftManager;
         $this->itemManager = $itemManager;
         $this->orderLog = $orderLog;
+        // Optional for lightweight harnesses; production Cart injects the guard.
+        $this->inventoryGuard = $inventoryGuard;
     }
 
     /**
@@ -85,8 +89,21 @@ class CartMutationHandler
 
         $productKey = $this->itemManager->generateProductKey($product->toArray(), $options);
 
+        // Adding to an existing line delegates to change(), which performs the
+        // single authoritative stock check with the final quantity (#809 review).
         if (isset($cart[$productKey])) {
             return $this->change($controller, $draft, $cart, $productKey, $cart[$productKey]['count'] + $count);
+        }
+
+        if ($this->inventoryGuard !== null) {
+            $guard = $this->inventoryGuard->check($draft, $cart, $id, $productKey, $count, 0);
+            if (!$guard['allowed']) {
+                return $this->inventoryError($controller, $cart, $guard, (string) $product->get('pagetitle'));
+            }
+            $count = $guard['count'];
+            if ($count <= 0 || !$this->itemManager->validateCount($count)) {
+                return $this->errorWithStatus($controller, $cart, 'ms3_cart_add_err_count', ['count' => $count]);
+            }
         }
 
         $cartItem = $this->itemManager->addItem($draft, $product, $count, $options, $productKey);
@@ -165,6 +182,20 @@ class CartMutationHandler
         $oldCount = $cart[$productKey]['count'];
         $productId = $cart[$productKey]['product_id'];
         $productName = $cart[$productKey]['name'] ?? '';
+
+        if ($this->inventoryGuard !== null) {
+            $guard = $this->inventoryGuard->check($draft, $cart, (int) $productId, $productKey, $count, (int) $oldCount);
+            if (!$guard['allowed']) {
+                return $this->inventoryError($controller, $cart, $guard, (string) $productName);
+            }
+            $count = $guard['count'];
+            if ($count <= 0) {
+                return $this->remove($controller, $draft, $cart, $productKey);
+            }
+            if (!$this->itemManager->validateCount($count)) {
+                return $this->errorWithStatus($controller, $cart, 'ms3_cart_add_err_count', ['count' => $count]);
+            }
+        }
 
         $this->itemManager->updateItemCount($draft, $productKey, $count);
 
@@ -355,6 +386,40 @@ class CartMutationHandler
     /**
      * @param object $controller Cart facade (event payload BC)
      */
+    /**
+     * Fail closed with machine-readable stock details for the storefront (#809).
+     *
+     * @param array<string, mixed> $guard
+     * @param array<string, array<string, mixed>> $cart
+     */
+    protected function inventoryError(
+        object $controller,
+        array $cart,
+        array $guard,
+        string $productName
+    ): array {
+        $inCart = (float) $guard['in_cart'];
+        $key = $inCart > 0 ? 'ms3_cart_err_inventory_in_cart' : 'ms3_cart_err_inventory';
+        if (($guard['reason'] ?? '') === 'event') {
+            $key = 'ms3_cart_err_inventory_event';
+        }
+
+        $data = array_merge($this->buildStatus($controller, $cart), [
+            'product_id' => (int) $guard['product_id'],
+            'product_key' => (string) $guard['product_key'],
+            'available' => (float) $guard['available'],
+            'in_cart' => $inCart,
+            'detail' => (string) ($guard['message'] ?? ''),
+        ]);
+
+        return $this->ms3->utils->error($key, $data, [
+            'name' => $productName,
+            'available' => (float) $guard['available'],
+            'in_cart' => $inCart,
+            'detail' => (string) ($guard['message'] ?? ''),
+        ]);
+    }
+
     protected function errorWithStatus(
         object $controller,
         array $cart,

@@ -10,6 +10,7 @@ return [
     'msOnAddToCart',
     'msOnBeforeChangeInCart',
     'msOnChangeInCart',
+    'msOnCartInventoryCheck',
     'msOnBeforeChangeOptionsInCart',
     'msOnChangeOptionsInCart',
     // Deprecated miniShop2 spelling of msOnChangeOptionsInCart, still fired (#807).

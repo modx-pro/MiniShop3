@@ -81,6 +81,7 @@ class ServiceRegistry
         'ms3_order_status',
         'ms3_order_finalize',
         'ms3_cart_mutation_handler',
+        'ms3_cart_inventory_guard',
         'ms3_customer_order_resolver',
         'ms3_model_field_service',
         'ms3_programmatic_order',
@@ -118,7 +119,9 @@ class ServiceRegistry
             'ms3_order_draft_manager',
             'ms3_cart_item_manager',
             'ms3_order_log',
+            'ms3_cart_inventory_guard',
         ],
+        'ms3_cart_inventory_guard' => ['ms3_inventory'],
         'ms3_customer_order_resolver' => ['ms3_customer_field_manager'],
         'ms3_model_field_service' => ['ms3_model_field_section_service'],
         'ms3_programmatic_order' => ['ms3_order_finalize', 'ms3_order_draft_manager'],
@@ -349,6 +352,10 @@ class ServiceRegistry
         ],
         'ms3_cart_mutation_handler' => [
             'class' => \MiniShop3\Services\Cart\CartMutationHandler::class,
+            'interface' => null,
+        ],
+        'ms3_cart_inventory_guard' => [
+            'class' => \MiniShop3\Services\Cart\CartInventoryGuard::class,
             'interface' => null,
         ],
         'ms3_token_service' => [

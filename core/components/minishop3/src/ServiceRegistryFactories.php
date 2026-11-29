@@ -247,7 +247,15 @@ class ServiceRegistryFactories
                     self::ms3($modx),
                     $services->get('ms3_order_draft_manager'),
                     $services->get('ms3_cart_item_manager'),
-                    $services->get('ms3_order_log')
+                    $services->get('ms3_order_log'),
+                    $services->get('ms3_cart_inventory_guard')
+                );
+            },
+
+            'ms3_cart_inventory_guard' => static function (modX $modx, object $services, string $class): object {
+                return new $class(
+                    $modx,
+                    $services->get('ms3_inventory')
                 );
             },
 
