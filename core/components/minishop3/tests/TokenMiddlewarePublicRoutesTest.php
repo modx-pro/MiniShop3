@@ -62,7 +62,7 @@ foreach (
         '/api/v1/delivery/webhook',
         '/api/v1/payment/get',
         '/api/v1/payment/list',
-        '/api/v1/payment/webhook/',
+        '/api/v1/payment/webhook',
         '/api/v1/customer/token/get',
         '/api/v1/health',
     ] as $prefix
@@ -120,17 +120,17 @@ if (
     $fail('isPublicRoute must match exact path or segment prefix, not blind str_starts_with');
 }
 
-if (
-    in_array('/api/v1/delivery/get/', $publicRoutes, true)
-    || in_array('/api/v1/payment/get/', $publicRoutes, true)
-) {
-    $fail('delivery/get and payment/get must not keep a trailing slash (breaks segment match)');
+// A trailing slash makes `$publicRoute . '/'` produce `//`, which never
+// matches /{id} routes (#903). Applies to every prefix, not just get/{id}.
+foreach ($publicRoutes as $prefix) {
+    if (str_ends_with($prefix, '/')) {
+        $fail("publicRoutes prefix must not end with a slash: {$prefix}");
+    }
 }
 
 // Runtime: trailing-slash entries would leave delivery/get/{id} closed (#579 review)
 $middleware = new TokenMiddleware(new modX());
 $isPublic = new ReflectionMethod(TokenMiddleware::class, 'isPublicRoute');
-$isPublic->setAccessible(true);
 
 $_REQUEST['route'] = '/api/v1/delivery/get/5';
 if ($isPublic->invoke($middleware, '/') !== true) {
@@ -140,6 +140,16 @@ if ($isPublic->invoke($middleware, '/') !== true) {
 $_REQUEST['route'] = '/api/v1/payment/get/3';
 if ($isPublic->invoke($middleware, '/') !== true) {
     $fail('payment/get/{id} must stay public after exact/segment match');
+}
+
+$_REQUEST['route'] = '/api/v1/delivery/webhook/7';
+if ($isPublic->invoke($middleware, '/') !== true) {
+    $fail('delivery/webhook/{id} must be public (#903)');
+}
+
+$_REQUEST['route'] = '/api/v1/payment/webhook/1';
+if ($isPublic->invoke($middleware, '/') !== true) {
+    $fail('payment/webhook/{id} must be public (#903)');
 }
 
 unset($_REQUEST['route']);
