@@ -2,6 +2,7 @@
  * Validation and normalization for `window.MS3OrderTabsRegistry` / OrderView plugin tabs.
  * Keeps rules in one place for both the pre-mount queue (order.js) and direct registration.
  */
+import { normalizeTabPosition } from './tabPosition.js'
 
 /** Keys used by built-in tabs; plugin tabs must use different keys.
  * Built-in shipment tab uses `ms3_shipment` so docs/examples can keep `tracking`.
@@ -93,7 +94,7 @@ export function normalizeOrderPluginTab(tabConfig) {
       xtype: tabConfig.xtype,
       extConfig: tabConfig.extConfig || {},
       props: tabConfig.props || {},
-      position: tabConfig.position ?? 100,
+      position: normalizeTabPosition(tabConfig.position),
       hideOnCreate: !!tabConfig.hideOnCreate,
     },
   }

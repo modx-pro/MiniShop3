@@ -3,6 +3,7 @@ import { useLexicon } from '@vuetools/useLexicon'
 import { Tab, TabList, TabPanel, TabPanels, Tabs, Toast, useToast } from 'primevue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
+import { compareTabPositions, normalizeTabPosition } from '../../utils/tabPosition.js'
 import ProductGallery from '../gallery/ProductGallery.vue'
 import ProductDataFields from '../ProductDataFields.vue'
 import ProductCategoriesTab from './ProductCategoriesTab.vue'
@@ -148,7 +149,7 @@ const tabConfig = computed(() => {
   })
 
   // Sort by position
-  return tabs.sort((a, b) => (a.position || 0) - (b.position || 0))
+  return tabs.sort(compareTabPositions)
 })
 
 /**
@@ -271,7 +272,7 @@ function registerPluginTab(tabData) {
     xtype: tabData.xtype,
     extConfig: tabData.extConfig || {},
     props: tabData.props || {},
-    position: tabData.position || 100,
+    position: normalizeTabPosition(tabData.position),
   })
 
   return true
