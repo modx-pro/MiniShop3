@@ -270,9 +270,7 @@ abstract class CustomerPageService
             ? "using site start page {$fallbackId}"
             : 'site start page is not configured';
         $message = "[CustomerPageService] {$reason}; {$outcome}";
-        $contextKey = isset($modx->context) && is_object($modx->context)
-            ? (string) ($modx->context->key ?? '')
-            : '';
+        $contextKey = self::contextKey($modx);
         $key = spl_object_id($modx) . ':' . $contextKey . ':' . $message;
         if (isset(self::$warnedAbout[$key])) {
             return;
@@ -280,6 +278,16 @@ abstract class CustomerPageService
 
         self::$warnedAbout[$key] = true;
         $modx->log(modX::LOG_LEVEL_WARN, $message);
+    }
+
+    /** Context key from a real modX context, or empty for lightweight doubles. */
+    private static function contextKey(object $modx): string
+    {
+        if (!isset($modx->context) || !is_object($modx->context)) {
+            return '';
+        }
+
+        return (string) ($modx->context->key ?? '');
     }
 
     /**
