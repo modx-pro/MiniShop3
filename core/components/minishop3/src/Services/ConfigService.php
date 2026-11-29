@@ -495,9 +495,15 @@ class ConfigService
             return (bool) $this->modx->inTransaction();
         }
 
-        $pdo = isset($this->modx->pdo) ? $this->modx->pdo : null;
+        return self::pdoOrNull($this->modx)?->inTransaction() === true;
+    }
 
-        return $pdo instanceof \PDO && $pdo->inTransaction();
+    /** Live PDO for real modX connections, null for lightweight doubles. */
+    private static function pdoOrNull(object $modx): ?\PDO
+    {
+        $pdo = isset($modx->pdo) ? $modx->pdo : null;
+
+        return $pdo instanceof \PDO ? $pdo : null;
     }
 
     private function endOwnedTransaction(bool $ownsTransaction, bool $success): void
