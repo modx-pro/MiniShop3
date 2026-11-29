@@ -11,9 +11,9 @@ use MODX\Revolution\modX;
 /**
  * REST API for option groups (Manager UI).
  *
- * Manages msOptionGroup — a dedicated grouping model for product options, replacing the
- * legacy `msOption.modcategory_id → modCategory` reference (#10). Provides CRUD + reorder
- * + per-group option count for the "Groups" tab on the product options admin page.
+ * Manages msOptionGroup — a dedicated grouping model for product options.
+ * Provides CRUD, reordering and per-group option counts for the "Groups" tab
+ * on the product options admin page.
  */
 class OptionGroupsController
 {

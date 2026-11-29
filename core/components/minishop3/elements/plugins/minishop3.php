@@ -319,6 +319,5 @@ switch ($modx->event->name) {
         $ms3ScheduleCatalogAclCacheInvalidate($modx);
         break;
 
-    // OnCategoryRemove handler removed in #10 — msOption no longer references modCategory.
-    // Options now belong to msOptionGroup, which is independent of the MODX category tree.
+    // No OnCategoryRemove handler: option groups are independent of the MODX category tree.
 }
