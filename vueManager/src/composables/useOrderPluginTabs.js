@@ -11,6 +11,7 @@
 import { computed, ref } from 'vue'
 
 import { normalizeOrderPluginTab } from '../utils/orderPluginTab.js'
+import { compareTabPositions } from '../utils/tabPosition.js'
 
 export function useOrderPluginTabs(deps) {
   const { _, order, orderId, isCreateMode, managerConfig } = deps
@@ -53,7 +54,7 @@ export function useOrderPluginTabs(deps) {
     const plugins = pluginTabs.value
       .filter(t => !(t.hideOnCreate && isCreateMode.value))
       .map(t => ({ ...t, kind: 'plugin' }))
-    return [...builtIn, ...plugins].sort((a, b) => (a.position ?? 100) - (b.position ?? 100))
+    return [...builtIn, ...plugins].sort(compareTabPositions)
   })
 
   /**
