@@ -246,11 +246,12 @@ onMounted(() => {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.5rem;
+  padding: 0.125rem 0.375rem;
   border: var(--ms3-border-width) solid var(--ms3-border-neutral);
   border-radius: 0.25rem;
   background: var(--ms3-bg-surface);
-  min-height: 2.5rem;
+  /* Match the active PrimeVue theme field height (Modx 2rem, Aura 2.25rem override). */
+  min-height: var(--p-modx-field-height, 2.25rem);
   cursor: text;
   transition: border-color 0.2s;
 }
@@ -270,9 +271,10 @@ onMounted(() => {
   align-items: center;
   background: var(--ms3-accent-primary);
   color: var(--ms3-text-on-primary);
-  padding: 0.25rem 0.5rem;
+  padding: 0.125rem 0.375rem;
   border-radius: 0.1875rem;
   font-size: 0.875rem;
+  line-height: 1.25;
   white-space: nowrap;
 }
 
@@ -312,8 +314,9 @@ onMounted(() => {
   flex: 1;
   border: none;
   outline: none;
-  padding: 0.25rem;
-  font-size: 1rem;
+  padding: 0;
+  font-size: 0.875rem;
+  line-height: 1.25;
   min-width: 7.5rem;
   background: transparent;
 }
