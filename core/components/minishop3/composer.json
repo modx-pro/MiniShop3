@@ -31,6 +31,7 @@
     "test": "phpunit",
     "test:smoke": "php tests/run-smoke.php",
     "test:unit": "phpunit --testsuite Unit",
+    "test:regression": "phpunit --group regression",
     "test:integration": "phpunit --testsuite Integration",
     "test:web-api": "phpunit --testsuite WebApi",
     "test:modx": "phpunit -c phpunit.modx.xml --testsuite Modx",

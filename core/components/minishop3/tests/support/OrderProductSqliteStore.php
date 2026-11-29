@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MiniShop3\Tests\Support;
 
 use MiniShop3\Model\msOrderProduct;
+use MiniShop3\Model\msProduct;
 use PDO;
 
 /**
@@ -259,6 +260,14 @@ final class SqliteOrderProduct extends msOrderProduct
     {
         return $this->fields[$k] ?? null;
     }
+
+    /** Related product used by option-key regeneration in cart tests. */
+    public function getOne($alias, $criteria = null, $cacheFlag = true)
+    {
+        return $alias === 'Product' ? $this->product : null;
+    }
+
+    public ?msProduct $product = null;
 
     public function set($key, $value)
     {

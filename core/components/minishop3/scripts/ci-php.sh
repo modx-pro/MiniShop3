@@ -14,5 +14,7 @@ find "${paths[@]}" -type f -name '*.php' -print0 \
 echo "OK php -l (${count} files)"
 
 composer test:smoke
+# Mandatory behavioural regression barrier for every PR (#821)
+composer test:regression
 # Unit + Integration + WebApi (WebApi excluded from Integration directory to avoid suite overlap)
 composer test

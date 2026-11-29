@@ -6,11 +6,13 @@ namespace MiniShop3\Tests\Integration\Option;
 
 use MiniShop3\Services\Option\OptionSyncService;
 use MiniShop3\Tests\Support\ProductOptionSqliteXpdo;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 
 /**
  * Level-2: OptionSyncService against in-memory SQLite (Fake xPDO + real PDOStatement).
  */
+#[Group('regression')]
 final class OptionSyncServiceTest extends TestCase
 {
     private ProductOptionSqliteXpdo $xpdo;
@@ -148,6 +150,43 @@ final class OptionSyncServiceTest extends TestCase
 
         $this->sync->saveProductOptions(10, ['color' => 'Green'], false);
         self::assertSame(['color' => ['Green']], $this->sync->getForProduct(10));
+    }
+
+    /**
+     * #821: a removed option must not reappear after save + reload.
+     * Historical regressions came from stale JSON/options cache on reload.
+     */
+    public function testRemovingProductOptionDoesNotRestoreItAfterSaveAndReload(): void
+    {
+        self::assertTrue($this->sync->saveProductOptions(10, [
+            'color' => 'Red',
+            'size' => ['L', 'XL'],
+            'tags' => ['a', 'b'],
+        ]));
+
+        // Removing a multi-value option must drop every row, not only the first.
+        self::assertTrue($this->sync->saveProductOptions(10, [
+            'color' => 'Blue',
+            'tags' => ['a', 'b'],
+        ], true));
+        $reloaded = new OptionSyncService($this->xpdo);
+        self::assertSame(
+            ['color' => ['Blue'], 'tags' => ['a', 'b']],
+            $reloaded->getForProduct(10)
+        );
+        self::assertArrayNotHasKey('size', $reloaded->getForProduct(10));
+
+        // Re-adding after reload must not resurrect the old values.
+        self::assertTrue($reloaded->saveProductOptions(10, [
+            'color' => 'Blue',
+            'size' => 'M',
+            'tags' => ['a', 'b'],
+        ], true));
+        $again = new OptionSyncService($this->xpdo);
+        self::assertSame(
+            ['color' => ['Blue'], 'size' => ['M'], 'tags' => ['a', 'b']],
+            $again->getForProduct(10)
+        );
     }
 
     public function testPrepareOptionValuesTrimsDedupesAndDropsEmpty(): void
