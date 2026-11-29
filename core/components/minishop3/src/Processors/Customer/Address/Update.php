@@ -11,6 +11,6 @@ class Update extends UpdateProcessor
     public $classKey = msCustomerAddress::class;
     public $objectType = 'msCustomer';
     public $languageTopics = ['minishop3:default'];
-    public $permission = 'msorder_save';
+    public $permission = 'mscustomer_save';
 
 }

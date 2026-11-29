@@ -9,7 +9,7 @@ class Get extends GetProcessor
 {
     public $classKey = msCustomerAddress::class;
     public $languageTopics = ['minishop3:default'];
-    public $permission = 'msorder_view';
+    public $permission = 'mscustomer_view';
 
 
     /**

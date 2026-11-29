@@ -17,7 +17,7 @@ class Update extends UpdateProcessor
     public $languageTopics = ['minishop3:default'];
     public $beforeSaveEvent = 'msOnBeforeUpdateCustomer';
     public $afterSaveEvent = 'msOnUpdateCustomer';
-    public $permission = 'msorder_save';
+    public $permission = 'mscustomer_save';
 
     /**
      * Ядро отдаёт в ответе сам объект (UpdateProcessor::cleanup() → success('', $this->object)),

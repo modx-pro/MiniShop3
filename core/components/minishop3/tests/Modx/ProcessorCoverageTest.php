@@ -125,8 +125,8 @@ final class ProcessorCoverageTest extends ExtraTestCase
             [DeliveryGetList::class, ['limit' => 10], 'mssetting_list'],
             [LinkGetList::class, ['limit' => 10], 'mssetting_list'],
             [StatusGetList::class, ['limit' => 10], 'mssetting_list'],
-            [CustomerGetList::class, ['limit' => 10], 'msorder_list'],
-            [CustomerAddressGetList::class, ['limit' => 10], 'msorder_list'],
+            [CustomerGetList::class, ['limit' => 10], 'mscustomer_list'],
+            [CustomerAddressGetList::class, ['limit' => 10], 'mscustomer_list'],
             [GalleryGetList::class, ['product_id' => 0, 'limit' => 10], 'msproductfile_list'],
         ];
     }

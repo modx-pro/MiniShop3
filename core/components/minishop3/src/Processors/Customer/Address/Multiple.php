@@ -6,6 +6,10 @@ use MODX\Revolution\Processors\ModelProcessor;
 
 class Multiple extends ModelProcessor
 {
+    // Bulk operations dispatch to Update/Remove processors that gate themselves;
+    // the entry point must not be reachable by mgr-auth alone (#895).
+    public $permission = 'mscustomer_save';
+
     /**
      * @return array|string
      */

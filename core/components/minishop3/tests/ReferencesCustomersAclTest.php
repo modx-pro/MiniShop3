@@ -70,7 +70,7 @@ preg_match_all("/'([^']+)'/", $anyPerm[1], $permMatches);
 $actualPerms = $permMatches[1];
 sort($actualPerms, SORT_STRING);
 
-$expectedPerms = ['msorder_list', 'msorder_save', 'msorder_view'];
+$expectedPerms = ['mscustomer_list', 'mscustomer_save', 'mscustomer_view', 'msorder_list', 'msorder_save', 'msorder_view'];
 $assertSame($expectedPerms, $actualPerms, 'permissions guarding /references/customers');
 
 // --- Часть 2: потолок автодополнения ----------------------------------------
