@@ -22,13 +22,22 @@
     $tpl = $modx->getOption('tpl', $scriptProperties, 'tpl.msGallery');
     $thumbnailsFilter = $modx->getOption('thumbnails', $scriptProperties, '');
 
-    // $product from snippet props may be an id (int|string), not an msProduct yet.
-    $_ms3LoadedById = !empty($product) && (int) $product !== (int) $modx->resource->id;
-    $product = $_ms3LoadedById
-        ? $modx->getObject(msProduct::class, ['id' => (int) $product])
-        : $modx->resource;
+    // $product from snippet props may be an id (int|string) or an object, not an msProduct yet.
+    // The snippet can also be called outside of a resource context, where $modx->resource is null.
+    $_ms3RequestedId = empty($product) ? 0 : \MiniShop3\Utils\SnippetProductResolver::resolveId($product);
+    $_ms3ResourceId = \MiniShop3\Utils\SnippetProductResolver::resolveId(\MiniShop3\Utils\SnippetProductResolver::currentResource($modx));
+    // An already loaded msProduct must not be discarded and re-fetched (#858 review).
+    $_ms3LoadedById = !$product instanceof msProduct
+        && $_ms3RequestedId > 0
+        && $_ms3RequestedId !== $_ms3ResourceId;
+    if (!$product instanceof msProduct) {
+        $product = $_ms3LoadedById
+            ? $modx->getObject(msProduct::class, ['id' => $_ms3RequestedId])
+            : $modx->resource;
+    }
     if (!($product instanceof msProduct)) {
-        $modx->log(modX::LOG_LEVEL_ERROR, "[msGallery] Resource {$product->id} is not msProduct");
+        $_ms3FailedId = $_ms3LoadedById ? $_ms3RequestedId : $_ms3ResourceId;
+        $modx->log(modX::LOG_LEVEL_ERROR, "[msGallery] Resource {$_ms3FailedId} is not msProduct");
         return '';
     }
     if ($_ms3LoadedById && !(new CatalogResourceGroupVisibility($modx))->isVisibleForRequest((int) $product->id)) {
