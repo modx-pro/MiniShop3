@@ -115,6 +115,7 @@ trait SqliteDraftCartHarnessTrait
                     }
                     $item = new SqliteOrderProduct();
                     $item->bindStore($this->store);
+                    $item->product = $this->product;
                     $item->hydrate($row);
 
                     return $item;
@@ -146,6 +147,7 @@ trait SqliteDraftCartHarnessTrait
                     foreach ($rows as $row) {
                         $item = new SqliteOrderProduct();
                         $item->bindStore($this->store);
+                        $item->product = $this->product;
                         $item->hydrate($row);
                         $items[] = $item;
                     }
@@ -181,7 +183,15 @@ trait SqliteDraftCartHarnessTrait
                 return $store->findAll(['order_id' => (int) $order->get('id')]) === [];
             }
         );
-        $draftManager->method('deleteDraft')->willReturn(true);
+        $draftManager->method('deleteDraft')->willReturnCallback(
+            static function (msOrder $order) use ($store): bool {
+                foreach ($store->findAll(['order_id' => (int) $order->get('id')]) as $row) {
+                    $store->delete((int) $row['id']);
+                }
+
+                return true;
+            }
+        );
         $draftManager->method('recalculate')->willReturnCallback(
             static function (msOrder $order) use ($orderService, $itemManager): void {
                 $items = $itemManager->loadItems($order);

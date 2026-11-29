@@ -210,7 +210,7 @@ final class ExtraFieldsValidationTest extends TestCase
         $this->assertFalse($this->savedCalled);
     }
 
-    private function createModxStub(object $existingField = null): modX
+    private function createModxStub(?object $existingField = null): modX
     {
         $test = $this;
 
