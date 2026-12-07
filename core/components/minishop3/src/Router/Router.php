@@ -21,7 +21,7 @@ class Router
     /** @var Dispatcher */
     protected $dispatcher;
 
-    /** @var array */
+    /** @var array<string, Route> Route objects keyed by METHOD:PATTERN; stored live so chained calls apply (#1110) */
     protected $routes = [];
 
     /** @var array */
@@ -244,18 +244,22 @@ class Router
     /**
      * Build dispatcher from registered routes
      *
+     * Routes are stored as live Route objects (#1110); normalize them here so
+     * chained middleware()/name()/replaceMiddlewares() calls are picked up.
+     *
      * @return self
      */
     public function build(): self
     {
         $this->dispatcher = simpleDispatcher(function(RouteCollector $r) {
             foreach ($this->routes as $route) {
+                $data = $route->toArray();
                 $r->addRoute(
-                    $route['method'],
-                    $route['pattern'],
+                    $data['method'],
+                    $data['pattern'],
                     [
-                        'handler' => $route['handler'],
-                        'middlewares' => $route['middlewares'] ?? []
+                        'handler' => $data['handler'],
+                        'middlewares' => $data['middlewares']
                     ]
                 );
             }
@@ -270,6 +274,16 @@ class Router
      * Routes are indexed by method:pattern key, allowing custom routes
      * to override system routes with the same method and pattern.
      *
+     * An override INHERITS the middleware stack of the route it replaces (#1109):
+     * system protection (AuthMiddleware, PermissionMiddleware, TokenMiddleware, ...)
+     * is preserved and the new middleware is appended after it. Identical middleware
+     * instances / class-name strings are not duplicated. To intentionally replace the
+     * whole stack, chain replaceMiddlewares() on the returned Route — that is the only
+     * supported opt-out.
+     *
+     * The returned Route is the stored object: chained middleware()/name() calls
+     * affect the dispatched route (#1110).
+     *
      * @param string|array $method HTTP method (GET, POST, PUT, DELETE) or array of methods
      * @param string $pattern URL pattern
      * @param callable|string $handler Handler (closure or string 'Controller@method')
@@ -282,8 +296,6 @@ class Router
 
         $allMiddlewares = array_merge($this->currentMiddlewares, $middlewares);
 
-        $route = new Route($method, $fullPattern, $handler, $allMiddlewares);
-
         // Generate unique key for route override detection
         // Normalize method(s) to uppercase and sort for consistent key
         $methods = is_array($method) ? $method : [$method];
@@ -291,10 +303,47 @@ class Router
         $methodKey = implode('|', array_map('strtoupper', $methods));
         $routeKey = $methodKey . ':' . $fullPattern;
 
-        // Store with key - allows custom routes to override system routes
-        $this->routes[$routeKey] = $route->toArray();
+        // Override keeps the previous route's protection (#1109). Inherit the
+        // stored stack first, then append the new declaration's middleware.
+        if (isset($this->routes[$routeKey])) {
+            $allMiddlewares = $this->mergeMiddlewareStacks(
+                $this->routes[$routeKey]->getMiddlewares(),
+                $allMiddlewares
+            );
+        }
+
+        $route = new Route($method, $fullPattern, $handler, $allMiddlewares);
+
+        // Store the object itself so chained calls stay live (#1110)
+        $this->routes[$routeKey] = $route;
 
         return $route;
+    }
+
+    /**
+     * Append new middleware to an inherited stack, skipping duplicates (#1109).
+     *
+     * Objects are compared by identity, strings by value: re-declaring the same
+     * instance or class string does not run it twice. Different instances of the
+     * same class (e.g. PermissionMiddleware with different permissions) are kept —
+     * they are distinct checks.
+     *
+     * @param array $inherited Middleware of the route being overridden
+     * @param array $new Middleware of the overriding declaration (group + explicit)
+     * @return array
+     */
+    protected function mergeMiddlewareStacks(array $inherited, array $new): array
+    {
+        $merged = array_values($inherited);
+
+        foreach ($new as $middleware) {
+            // Strict comparison: identity for objects, value for class-name strings
+            if (!in_array($middleware, $merged, true)) {
+                $merged[] = $middleware;
+            }
+        }
+
+        return $merged;
     }
 
     /**

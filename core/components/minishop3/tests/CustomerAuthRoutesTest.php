@@ -17,6 +17,7 @@ require __DIR__ . '/../vendor/autoload.php';
 
 use MiniShop3\Controllers\Api\Web\CustomerAuthController;
 use MiniShop3\Middleware\TokenMiddleware;
+use MiniShop3\Router\Route;
 use MiniShop3\Router\Router;
 use MODX\Revolution\modX;
 
@@ -108,7 +109,10 @@ $router->loadRoutes(dirname(__DIR__) . '/config/routes/web.php');
 $router->build();
 
 $routesProperty = new ReflectionProperty(Router::class, 'routes');
-$registered = $routesProperty->getValue($router);
+$registered = array_map(
+    static fn(Route $route): array => $route->toArray(),
+    $routesProperty->getValue($router)
+);
 
 $expectedRoutes = [
     'POST /api/v1/customer/login' => [
