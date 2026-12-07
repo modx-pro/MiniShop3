@@ -12,8 +12,29 @@ class FileRateLimitStore implements RateLimitStoreInterface
         private int $defaultWindowSeconds = 60,
     ) {
         if ($this->storagePath === '') {
-            $this->storagePath = sys_get_temp_dir();
+            $this->storagePath = self::resolveDefaultStoragePath();
         }
+    }
+
+    /**
+     * Resolve default file storage path for rate-limit counters.
+     *
+     * Prefers site-local MODX core cache to avoid cross-site collisions in
+     * a shared system temp directory (#1114).
+     */
+    public static function resolveDefaultStoragePath(string $corePath = ''): string
+    {
+        $corePath = trim($corePath);
+        if ($corePath === '' && defined('MODX_CORE_PATH')) {
+            $corePath = (string) MODX_CORE_PATH;
+        }
+
+        $corePath = trim($corePath);
+        if ($corePath !== '') {
+            return rtrim($corePath, '/\\') . DIRECTORY_SEPARATOR . 'cache';
+        }
+
+        return sys_get_temp_dir();
     }
 
     public function read(string $key): array
@@ -55,7 +76,12 @@ class FileRateLimitStore implements RateLimitStoreInterface
             return 0;
         }
 
-        return (int) file_get_contents($file);
+        $contents = @file_get_contents($file);
+        if ($contents === false) {
+            return 0;
+        }
+
+        return (int) $contents;
     }
 
     private function readResetTime(string $key): int
@@ -65,7 +91,12 @@ class FileRateLimitStore implements RateLimitStoreInterface
             return time() + $this->defaultWindowSeconds;
         }
 
-        return (int) file_get_contents($file);
+        $contents = @file_get_contents($file);
+        if ($contents === false) {
+            return time() + $this->defaultWindowSeconds;
+        }
+
+        return (int) $contents;
     }
 
     private function writeAttempts(string $key, int $attempts): void

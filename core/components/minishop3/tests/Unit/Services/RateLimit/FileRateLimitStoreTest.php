@@ -38,6 +38,27 @@ final class FileRateLimitStoreTest extends TestCase
         self::assertGreaterThan(time(), $state['reset_at']);
     }
 
+    public function testReadMissingFilesDoesNotTriggerPhpWarning(): void
+    {
+        $store = new FileRateLimitStore($this->storagePath, 60);
+        $warnings = [];
+        set_error_handler(static function (int $severity, string $message) use (&$warnings): bool {
+            $warnings[] = [$severity, $message];
+            return true;
+        });
+
+        try {
+            $state = $store->read('missing-client');
+            $incremented = $store->increment('missing-client', 60);
+        } finally {
+            restore_error_handler();
+        }
+
+        self::assertSame([], $warnings);
+        self::assertSame(0, $state['attempts']);
+        self::assertSame(1, $incremented['attempts']);
+    }
+
     public function testIncrementPersistsAttemptsAndResetTime(): void
     {
         $store = new FileRateLimitStore($this->storagePath, 60);

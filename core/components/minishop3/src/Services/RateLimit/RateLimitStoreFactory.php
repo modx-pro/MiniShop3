@@ -33,9 +33,10 @@ final class RateLimitStoreFactory
 
     private static function createFile(modX $modx, int $windowSeconds): FileRateLimitStore
     {
-        $path = (string) $modx->getOption('ms3_rate_limit_storage_path', null, '');
+        $path = trim((string) $modx->getOption('ms3_rate_limit_storage_path', null, ''));
         if ($path === '') {
-            $path = sys_get_temp_dir();
+            $corePath = (string) $modx->getOption('core_path', null, '');
+            $path = FileRateLimitStore::resolveDefaultStoragePath($corePath);
         }
 
         return new FileRateLimitStore($path, $windowSeconds);

@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- File rate limit store no longer emits PHP warnings when counter files are missing on first request; default file storage path now resolves to the site's `{core_path}cache/` instead of shared system temp dir when `ms3_rate_limit_storage_path` is empty (#1114).
+
 ## [1.15.0-beta1]
 
 No breaking changes. Upgrade through the MODX package manager as usual.

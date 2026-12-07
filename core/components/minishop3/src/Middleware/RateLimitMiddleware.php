@@ -28,7 +28,7 @@ class RateLimitMiddleware implements MiddlewareInterface
     /**
      * @param int $maxAttempts Maximum number of requests (default 60)
      * @param int $decaySeconds Time period in seconds (default 60 - 1 minute)
-     * @param RateLimitStoreInterface|null $store Storage backend (default: file in sys_get_temp_dir())
+     * @param RateLimitStoreInterface|null $store Storage backend (default: file in MODX core cache)
      */
     public function __construct(
         int $maxAttempts = 60,
@@ -37,7 +37,10 @@ class RateLimitMiddleware implements MiddlewareInterface
     ) {
         $this->maxAttempts = $maxAttempts;
         $this->decaySeconds = $decaySeconds;
-        $this->store = $store ?? new FileRateLimitStore(sys_get_temp_dir(), $decaySeconds);
+        $this->store = $store ?? new FileRateLimitStore(
+            FileRateLimitStore::resolveDefaultStoragePath(),
+            $decaySeconds
+        );
     }
 
     /**
