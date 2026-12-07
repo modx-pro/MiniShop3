@@ -111,5 +111,13 @@ if (str_contains($middleware, "str_replace('*', '.*'")) {
     $fail('CorsMiddleware must not use unquoted .* wildcard replacement');
 }
 
+// #1111: whole-label wildcard guard (detailed cases in CorsWildcardLabelTest).
+if (CorsConfig::originMatchesWildcardPattern('https://example.com-evil', 'https://example.com*')) {
+    $fail('glued star must not match another registrable domain (#1111)');
+}
+if (!CorsConfig::originMatchesWildcardPattern('https://shop.example.com', $pattern)) {
+    $fail('whole-label star must keep matching (#1111)');
+}
+
 fwrite(STDOUT, "OK CorsConfigNormalizeTest\n");
 exit(0);
