@@ -15,6 +15,7 @@ require __DIR__ . '/stubs/ModxStub.php';
 require __DIR__ . '/../vendor/autoload.php';
 
 use MiniShop3\Router\Middleware\PermissionMiddleware;
+use MiniShop3\Router\Route;
 use MiniShop3\Router\Router;
 use MODX\Revolution\modX;
 
@@ -83,7 +84,10 @@ $modx = new modX();
 $router = $buildRouter($modx);
 
 $routesProperty = new ReflectionProperty(Router::class, 'routes');
-$registered = $routesProperty->getValue($router);
+$registered = array_map(
+    static fn(Route $route): array => $route->toArray(),
+    $routesProperty->getValue($router)
+);
 
 $expected = [
     'GET /api/mgr/orders' => 'msorder_list',

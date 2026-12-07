@@ -9,6 +9,10 @@
  * core/config/ms3_routes_manager.custom.php
  *
  * Loaded AFTER system Manager API routes, so you can override them.
+ * An override inherits the middleware stack of the route it replaces (#1109):
+ * protection is preserved, your middleware is appended after it. To replace
+ * the whole stack intentionally, chain ->replaceMiddlewares([...]) on the
+ * returned Route. Chained ->middleware()/->name() calls are live (#1110).
  *
  * Available variables:
  * @var \MiniShop3\Router\Router $router
@@ -62,4 +66,13 @@ use MiniShop3\Router\Response;
 //     return Response::success(['resource' => $resource->toArray()]);
 // }, [
 //     new AuthMiddleware($modx, 'mgr')
+// ]);
+//
+// Overriding a system route keeps its middleware stack (#1109). To replace the
+// WHOLE stack intentionally (explicit opt-out), chain replaceMiddlewares():
+// $router->delete('/api/mgr/customers/bulk', function($params) use ($modx) {
+//     return Response::success(['handled' => true]);
+// })->replaceMiddlewares([
+//     new AuthMiddleware($modx, 'mgr'),
+//     new PermissionMiddleware($modx, 'your_custom_permission')
 // ]);

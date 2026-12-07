@@ -14,6 +14,9 @@
  * Web fragments (ms3.routes.d/web/) load via api.php only — not via connector processors (#384).
  *
  * Custom and addon routes are loaded AFTER system routes and can override them.
+ * An override inherits the replaced route's middleware stack (#1109); the only
+ * opt-out is ->replaceMiddlewares([...]) on the returned Route. Chained
+ * ->middleware()/->name() calls are live (#1110). See Router::addRoute().
  *
  * Available variables:
  * @var \MiniShop3\Router\Router $router

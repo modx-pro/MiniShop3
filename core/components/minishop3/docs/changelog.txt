@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Security
+- Overriding a system API route no longer strips its protection. Custom and addon routes load after the system ones and replaced a route wholesale by its `METHOD:PATTERN` key, silently dropping `AuthMiddleware`/`PermissionMiddleware` (manager API) and `TokenMiddleware` (Web API): a single re-declaration of e.g. `DELETE /api/mgr/customers/bulk` made it public without `HTTP_MODAUTH` or `msorder_remove`. An override now inherits the middleware stack of the route it replaces and appends new middleware after it; replacing the whole stack requires the explicit `Route::replaceMiddlewares()` opt-out (#1109).
+
+### Fixed
+- Chained `Route::middleware()` and `Route::name()` calls now reach the dispatched route. The router stored a `toArray()` copy before returning the `Route` object, so chained calls modified a detached object and the middleware never ran. Routes are stored live and normalized in `build()` (#1110).
+
 ## [1.15.0-beta1]
 
 No breaking changes. Upgrade through the MODX package manager as usual.

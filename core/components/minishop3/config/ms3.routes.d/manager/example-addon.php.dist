@@ -8,6 +8,12 @@
  * ms3_routes_manager.custom.php → ms3.routes.d/manager/*.php.
  * Storefront (web.php, ms3.routes.d/web/) — только через api.php (#384).
  *
+ * Переопределение системного маршрута (тот же метод и полный путь) наследует
+ * его middleware (#1109): защита сохраняется, ваши middleware добавляются
+ * после унаследованных. Явная замена всего стека — только через
+ * ->replaceMiddlewares([...]) на возвращённом Route. Цепочные
+ * ->middleware()/->name() применяются к сохранённому маршруту (#1110).
+ *
  * @var \MiniShop3\Router\Router $router
  * @var \MODX\Revolution\modX $modx
  *

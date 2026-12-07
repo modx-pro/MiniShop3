@@ -12,6 +12,7 @@ require __DIR__ . '/stubs/ModxStub.php';
 require __DIR__ . '/../vendor/autoload.php';
 
 use MiniShop3\Router\Middleware\PermissionMiddleware;
+use MiniShop3\Router\Route;
 use MiniShop3\Router\Router;
 use MODX\Revolution\modX;
 
@@ -28,7 +29,10 @@ $router->loadRoutes(dirname(__DIR__) . '/config/routes/manager.php');
 $router->build();
 
 $routesProperty = new ReflectionProperty(Router::class, 'routes');
-$registered = $routesProperty->getValue($router);
+$registered = array_map(
+    static fn(Route $route): array => $route->toArray(),
+    $routesProperty->getValue($router)
+);
 
 $foundGet = null;
 $foundPut = null;
