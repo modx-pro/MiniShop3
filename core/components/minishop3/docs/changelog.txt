@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- Explicit product option saves (`options-*`) now keep matching JSON productData columns (`color`, `size`, `tags`, etc.) in sync, preventing the next product save from rolling back or deleting the option (#1117).
+
 ## [1.15.0-beta1]
 
 No breaking changes. Upgrade through the MODX package manager as usual.
