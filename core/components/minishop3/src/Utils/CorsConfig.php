@@ -88,7 +88,14 @@ final class CorsConfig
     }
 
     /**
-     * Match origin against a pattern where `*` is one DNS label (`[^.]+`), not `.*`.
+     * Match origin against a pattern where `*` is one DNS label, not `.*`.
+     *
+     * `*` must occupy a WHOLE label: at the start of the host or right after a dot,
+     * and followed by a dot plus a non-empty suffix. A star glued to the host
+     * (`https://example.com*`) or terminating it (`https://example.com.*`) is an
+     * invalid pattern and matches nothing: the first would allow
+     * `https://example.com-evil`, the second `https://example.com.evil` — neither
+     * is a subdomain of example.com (#1111).
      */
     public static function originMatchesWildcardPattern(string $origin, string $pattern): bool
     {
@@ -96,10 +103,44 @@ final class CorsConfig
             return false;
         }
 
+        if (!self::hasOnlyLabelWildcards($pattern)) {
+            return false;
+        }
+
         $quoted = preg_quote($pattern, '#');
-        $regex = str_replace('\*', '[^.]+', $quoted);
+        $regex = str_replace('\*', '[A-Za-z0-9_-]+', $quoted);
 
         return preg_match('#^' . $regex . '$#', $origin) === 1;
+    }
+
+    /**
+     * Every `*` must be a whole DNS label with a real suffix (#1111).
+     *
+     * Allowed: `https://*.example.com`, `https://api.*.example.com`.
+     * Rejected: `https://example.com*`, `https://shop*.example.com`,
+     * `https://example.com.*`, `https://*`.
+     */
+    private static function hasOnlyLabelWildcards(string $pattern): bool
+    {
+        $offset = 0;
+
+        while (($position = strpos($pattern, '*', $offset)) !== false) {
+            $prefix = substr($pattern, 0, $position);
+            $suffix = substr($pattern, $position + 1);
+
+            $labelStart = $prefix === '' || str_ends_with($prefix, '.') || str_ends_with($prefix, '://');
+            // A trailing star appends a label to the RIGHT of the configured host,
+            // i.e. matches a parent domain, not a subdomain.
+            $labelEnd = strlen($suffix) > 1 && str_starts_with($suffix, '.');
+
+            if (!$labelStart || !$labelEnd) {
+                return false;
+            }
+
+            $offset = $position + 1;
+        }
+
+        return true;
     }
 
     /**
