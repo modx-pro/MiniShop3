@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- Password recovery and verification resend failed silently for legacy mixed-case email rows on case-sensitive collations (`utf8mb4_bin`, `utf8mb4_0900_as_cs`): both looked the customer up by the exact string instead of the normalized address. They now go through `AuthManager::findCustomerByEmail()` (normalized, legacy exact, then a case-insensitive fallback), the per-email cooldown counts one bucket per canonical address, and profile email availability/updates normalize the address and exclude the current customer, so no new mixed-case duplicates appear (#1108).
+
 ## [1.15.0-beta1]
 
 No breaking changes. Upgrade through the MODX package manager as usual.

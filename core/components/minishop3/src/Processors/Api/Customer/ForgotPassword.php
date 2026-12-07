@@ -31,6 +31,9 @@ class ForgotPassword extends Processor
             return $this->failure($this->modx->lexicon('ms3_customer_err_email_required'));
         }
 
+        // One bucket per canonical address: mixed-case variants share the cooldown (#1108)
+        $normalizedEmail = AuthManager::normalizeEmail($email);
+
         /** @var RateLimiter $rateLimiter */
         $rateLimiter = $this->modx->services->get('ms3_rate_limiter');
 
@@ -42,22 +45,25 @@ class ForgotPassword extends Processor
             );
         }
 
-        if (!$rateLimiter->check('forgot_password_email', $email, 1, 300)) {
+        if (!$rateLimiter->check('forgot_password_email', $normalizedEmail, 1, 300)) {
             return $this->failure(
                 $this->modx->lexicon('ms3_customer_err_forgot_password_email_cooldown'),
                 ['code' => HttpStatus::TOO_MANY_REQUESTS]
             );
         }
 
-        /** @var msCustomer $customer */
-        $customer = $this->modx->getObject(msCustomer::class, ['email' => $email]);
+        /** @var AuthManager $authManager */
+        $authManager = $this->modx->services->get('ms3_auth_manager');
+
+        // Normalized lookup with legacy mixed-case fallback, same as login/registration (#1108)
+        $customer = $authManager->findCustomerByEmailIncludingLegacyCase($email);
 
         $message = $this->modx->lexicon('ms3_customer_forgot_password_success');
 
         if (!$customer) {
             $this->modx->log(
                 \MODX\Revolution\modX::LOG_LEVEL_DEBUG,
-                "[ForgotPassword] Customer not found for email: {$email}"
+                "[ForgotPassword] Customer not found for email: {$normalizedEmail}"
             );
             return $this->success($message);
         }
@@ -69,9 +75,6 @@ class ForgotPassword extends Processor
             );
             return $this->success($message);
         }
-
-        /** @var AuthManager $authManager */
-        $authManager = $this->modx->services->get('ms3_auth_manager');
 
         $authManager->revokeTokens($customer, msCustomerToken::TYPE_PASSWORD_RESET);
 

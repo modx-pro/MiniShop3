@@ -2,7 +2,7 @@
 
 namespace MiniShop3\Processors\Api\Customer;
 
-use MiniShop3\Model\msCustomer;
+use MiniShop3\Services\Customer\AuthManager;
 use MiniShop3\Services\Customer\EmailVerificationService;
 use MODX\Revolution\Processors\Processor;
 
@@ -27,8 +27,11 @@ class ResendVerification extends Processor
             return $this->failure($this->modx->lexicon('ms3_customer_err_email_required'));
         }
 
-        /** @var msCustomer $customer */
-        $customer = $this->modx->getObject(msCustomer::class, ['email' => $email]);
+        /** @var AuthManager $authManager */
+        $authManager = $this->modx->services->get('ms3_auth_manager');
+
+        // Normalized lookup with legacy mixed-case fallback, same as login/registration (#1108)
+        $customer = $authManager->findCustomerByEmailIncludingLegacyCase($email);
 
         if (!$customer) {
             return $this->success($this->modx->lexicon('ms3_email_verification_sent'));
