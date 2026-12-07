@@ -7,6 +7,7 @@ use MiniShop3\Model\msCustomer;
 use MiniShop3\Router\ApiErrorCode;
 use MiniShop3\Router\HttpStatus;
 use MiniShop3\Router\Response;
+use MiniShop3\Services\Customer\AuthManager;
 use MiniShop3\Services\Customer\CustomerPublicDto;
 use MiniShop3\Services\Validation\ValidationService;
 use MODX\Revolution\modX;
@@ -101,7 +102,7 @@ class CustomerProfileController
 
         foreach ($data as $key => $rawValue) {
             if ($key === 'email') {
-                $newEmail = trim((string) $rawValue);
+                $newEmail = AuthManager::normalizeEmail((string) $rawValue);
                 if (!$this->isEmailAvailable($customer, $newEmail)) {
                     $emailError = $this->modx->lexicon('ms3_customer_err_email_exists');
                     $_SESSION['ms3']['customer_profile_errors'] = [
@@ -206,7 +207,8 @@ class CustomerProfileController
         }
 
         if ($key === 'email') {
-            $this->resetEmailVerificationIfChanged($customer, (string) $value);
+            $value = AuthManager::normalizeEmail((string) $value);
+            $this->resetEmailVerificationIfChanged($customer, $value);
         }
 
         $customer->set($key, $value);
@@ -286,20 +288,18 @@ class CustomerProfileController
 
     protected function isEmailAvailable(msCustomer $customer, string $email): bool
     {
-        if ((string)$customer->get('email') === $email) {
-            return true;
-        }
+        /** @var AuthManager $authManager */
+        $authManager = $this->modx->services->get('ms3_auth_manager');
 
-        return !$this->modx->getObject(msCustomer::class, [
-            'email' => $email,
-            'id:!=' => $customer->get('id'),
-        ]);
+        // Normalized + legacy matching, excluding this customer (#1108)
+        return !$authManager->isEmailTaken($email, (int)$customer->get('id'));
     }
 
     protected function resetEmailVerificationIfChanged(msCustomer $customer, string $email): void
     {
-        $oldEmail = (string)$customer->get('email');
-        if ($oldEmail === $email) {
+        $oldEmail = AuthManager::normalizeEmail((string)$customer->get('email'));
+        $newEmail = AuthManager::normalizeEmail($email);
+        if ($oldEmail === $newEmail) {
             return;
         }
 
@@ -307,7 +307,7 @@ class CustomerProfileController
 
         $this->modx->log(
             modX::LOG_LEVEL_INFO,
-            "[CustomerProfileController] Email changed for customer #{$customer->get('id')}: {$oldEmail} → {$email}. Verification reset."
+            "[CustomerProfileController] Email changed for customer #{$customer->get('id')}: {$oldEmail} → {$newEmail}. Verification reset."
         );
     }
 

@@ -438,8 +438,13 @@ class AuthManager
 
     /**
      * Lookup customer by normalized email, then legacy mixed-case exact match.
+     *
+     * Cheap path: no case-insensitive scan. Use findCustomerByEmailIncludingLegacyCase()
+     * where a miss must not silently lose the customer (#1108).
+     *
+     * @param int|null $excludeCustomerId Ignore this customer (profile email change)
      */
-    public function findCustomerByEmail(string $email): ?msCustomer
+    public function findCustomerByEmail(string $email, ?int $excludeCustomerId = null): ?msCustomer
     {
         $normalized = self::normalizeEmail($email);
         if ($normalized === '') {
@@ -447,7 +452,10 @@ class AuthManager
         }
 
         /** @var msCustomer|null $customer */
-        $customer = $this->modx->getObject(msCustomer::class, ['email' => $normalized]);
+        $customer = $this->modx->getObject(
+            msCustomer::class,
+            $this->withExcludedCustomer(['email' => $normalized], $excludeCustomerId)
+        );
         if ($customer) {
             return $customer;
         }
@@ -455,11 +463,87 @@ class AuthManager
         $raw = trim($email);
         if ($raw !== '' && $raw !== $normalized) {
             /** @var msCustomer|null $legacy */
-            $legacy = $this->modx->getObject(msCustomer::class, ['email' => $raw]);
-            return $legacy ?: null;
+            $legacy = $this->modx->getObject(
+                msCustomer::class,
+                $this->withExcludedCustomer(['email' => $raw], $excludeCustomerId)
+            );
+            if ($legacy) {
+                return $legacy;
+            }
         }
 
         return null;
+    }
+
+    /**
+     * findCustomerByEmail() plus a last-resort case-insensitive match (#1108).
+     *
+     * Needed where a legacy `User@Example.COM` row must be found from the
+     * canonical address on a case-sensitive collation: password recovery,
+     * verification resend, profile email availability. The fallback scans by
+     * LOWER(email) (no index), so do not use it on brute-force paths.
+     */
+    public function findCustomerByEmailIncludingLegacyCase(
+        string $email,
+        ?int $excludeCustomerId = null
+    ): ?msCustomer {
+        return $this->findCustomerByEmail($email, $excludeCustomerId)
+            ?? $this->findCustomerByEmailCaseInsensitive(self::normalizeEmail($email), $excludeCustomerId);
+    }
+
+    /**
+     * Add the current-customer exclusion to an email lookup criteria.
+     *
+     * @param array<string, mixed> $criteria
+     * @return array<string, mixed>
+     */
+    private function withExcludedCustomer(array $criteria, ?int $excludeCustomerId): array
+    {
+        if ($excludeCustomerId !== null) {
+            $criteria['id:!='] = $excludeCustomerId;
+        }
+
+        return $criteria;
+    }
+
+    /**
+     * Last-resort case-insensitive match for rows stored before normalization (#1108).
+     *
+     * On a case-sensitive collation the canonical address cannot find a legacy
+     * `User@Example.COM` row by exact comparison. LOWER(email) cannot use the email
+     * index, so this runs only after every exact lookup misses.
+     *
+     * Duplicates that differ only by case are ordered by id ASC: the result is
+     * deterministic (oldest row) instead of whatever the storage returns first.
+     *
+     * @param string $normalized Output of normalizeEmail()
+     */
+    protected function findCustomerByEmailCaseInsensitive(
+        string $normalized,
+        ?int $excludeCustomerId = null
+    ): ?msCustomer {
+        $query = $this->modx->newQuery(msCustomer::class);
+        $query->where('LOWER(email) = ' . $this->modx->quote($normalized));
+        if ($excludeCustomerId !== null) {
+            $query->where(['id:!=' => $excludeCustomerId]);
+        }
+        $query->sortby('id', 'ASC');
+        $query->limit(1);
+
+        /** @var msCustomer|null $customer */
+        $customer = $this->modx->getObject(msCustomer::class, $query);
+
+        return $customer ?: null;
+    }
+
+    /**
+     * Whether some other customer already owns the email address.
+     *
+     * Includes the legacy case-insensitive fallback (#1108).
+     */
+    public function isEmailTaken(string $email, ?int $excludeCustomerId = null): bool
+    {
+        return $this->findCustomerByEmailIncludingLegacyCase($email, $excludeCustomerId) !== null;
     }
 
     /**
