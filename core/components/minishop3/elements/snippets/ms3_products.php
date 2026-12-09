@@ -147,9 +147,16 @@ foreach (['where', 'leftJoin', 'innerJoin', 'select', 'groupby'] as $v) {
 }
 $pdoFetch->addTime('Conditions prepared');
 
-// pdoTools parent filter ignores msCategoryMember; scope via CategoryProductScopeService (#481).
+// Older pdoTools parent filter ignores msCategoryMember; scope via CategoryProductScopeService (#481).
 $_ms3Parents = (string)($scriptProperties['parents'] ?? '');
-if ($_ms3Parents !== '' && $_ms3Parents !== '0' && $modx->services->has('ms3_category_product_scope')) {
+$_ms3CoreCategoryScope = method_exists($pdoFetch, 'supportsCategoryMemberExists')
+    && $pdoFetch->supportsCategoryMemberExists($where);
+if (
+    $_ms3Parents !== ''
+    && $_ms3Parents !== '0'
+    && !$_ms3CoreCategoryScope
+    && $modx->services->has('ms3_category_product_scope')
+) {
     /** @var CategoryProductScopeService $scopeService */
     $scopeService = $modx->services->get('ms3_category_product_scope');
     $_ms3Depth = (int)($scriptProperties['depth'] ?? 10);
