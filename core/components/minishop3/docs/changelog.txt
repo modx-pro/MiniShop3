@@ -23,6 +23,7 @@ No breaking changes. Upgrade through the MODX package manager as usual.
 - Event `msOnChangeOptionsInCart`, matching the naming rule of every other cart pair. The miniShop2 spelling `msOnChangeOptionInCart` is fired right after it with the same parameters and keeps working, but is deprecated (#807).
 
 ### Fixed
+- `ms3_products` leaves category membership filtering to pdoTools when its `supportsCategoryMemberExists()` capability is available. Older pdoTools versions keep the existing `CategoryProductScopeService` fallback, avoiding duplicate scope owners without dropping compatibility.
 - Zero is no longer treated as an empty value in four places: product option JSON fields (#875, #884), required address fields on checkout such as ground floor or building 0 (#867), and order autofill from the customer profile (#996).
 - Address hash was computed from seven fields in the manager API and four on the storefront, so an address created in the admin was not recognised at checkout and got duplicated. Both sides now use the same set, and a partial update no longer wipes the hash. Addresses created before the upgrade keep their old hash until the address is next changed (#876, #863).
 - Order line keys were built by a separate formula in the manager, bypassing `ms3_cart_product_key_fields`, so the same product added in the admin and on the storefront produced two lines (#877).
