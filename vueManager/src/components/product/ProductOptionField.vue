@@ -38,8 +38,12 @@ const description = computed(() => props.option.description || '')
 const MULTI_TYPES = new Set(['combomultiple', 'combocolors', 'combooptions'])
 const BOOL_TYPES = new Set(['checkbox', 'comboboolean'])
 
+function isEmptyValue(raw) {
+  return raw === undefined || raw === null || raw === ''
+}
+
 function normalizeValue(raw, type) {
-  if (raw === undefined || raw === null || raw === '') {
+  if (isEmptyValue(raw)) {
     if (MULTI_TYPES.has(type)) return []
     if (BOOL_TYPES.has(type)) return 0
     return ''
@@ -47,7 +51,9 @@ function normalizeValue(raw, type) {
 
   if (MULTI_TYPES.has(type)) {
     if (Array.isArray(raw)) {
-      return raw.map(item => (typeof item === 'object' && item !== null ? item.value : item))
+      return raw
+        .map(item => (typeof item === 'object' && item !== null ? item.value : item))
+        .filter(item => !isEmptyValue(item))
     }
     if (typeof raw === 'string') {
       return raw
@@ -95,20 +101,47 @@ function formatDateForPost(raw) {
  * - Combobox/ComboMultiple: ['S', 'M', 'L'] or [{value: 'S'}, ...]
  * - ComboColors: [{value: 'Red', name: '#ff0000'}, ...]
  */
+function toSelectOption(item) {
+  if (typeof item === 'string') return { label: item, value: item }
+  if (typeof item === 'object' && item !== null) {
+    if ('name' in item && 'value' in item) {
+      return { label: item.value, value: item.value, color: item.name }
+    }
+    if ('value' in item) return { label: item.value, value: item.value }
+  }
+  return { label: String(item), value: item }
+}
+
+/**
+ * Current value of the field as an array: the saved value plus unsaved edits.
+ * Multi types keep an array in `value`, single types (combobox) hold a scalar.
+ */
+const modelValues = computed(() => {
+  if (MULTI_TYPES.has(optionType.value)) {
+    return Array.isArray(value.value) ? value.value : []
+  }
+  if (isEmptyValue(value.value)) return []
+  return [value.value]
+})
+
 const selectOptions = computed(() => {
   const values = props.option.properties?.values
-  if (!Array.isArray(values)) return []
+  const options = Array.isArray(values) ? values.map(toSelectOption) : []
 
-  return values.map(item => {
-    if (typeof item === 'string') return { label: item, value: item }
-    if (typeof item === 'object' && item !== null) {
-      if ('name' in item && 'value' in item) {
-        return { label: item.value, value: item.value, color: item.name }
-      }
-      if ('value' in item) return { label: item.value, value: item.value }
-    }
-    return { label: String(item), value: item }
-  })
+  // A value saved on the product can be missing from properties.values (#1126):
+  // it may come from an import/API call, or have been removed from the option's
+  // list later. MultiSelect/Select cannot resolve a label for it and renders
+  // null, so expose the value itself as an option.
+  // Strict membership on purpose: PrimeVue matches optionValue by strict equality,
+  // so a '5' saved value must be appended even when the list holds a numeric 5.
+  const known = new Set(options.map(item => item.value))
+  for (const current of modelValues.value) {
+    if (known.has(current)) continue
+    known.add(current)
+    options.push(toSelectOption(current))
+  }
+
+  return options
 })
 
 const booleanOptions = computed(() => [
@@ -297,7 +330,10 @@ function addSuggestion(s) {
         @change="onChange"
       >
         <template #option="slot">
-          <span class="color-swatch" :style="{ backgroundColor: slot.option.color }"></span>
+          <span
+            class="color-swatch"
+            :style="{ backgroundColor: slot.option.color || 'var(--p-text-muted-color, #9ca3af)' }"
+          ></span>
           <span>{{ slot.option.label }}</span>
         </template>
       </MultiSelect>
