@@ -1,3 +1,4 @@
+/* eslint-disable vue/one-component-per-file -- intentional PrimeVue stubs in tests */
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
@@ -74,21 +75,38 @@ const InputChipsStub = defineComponent({
   },
 })
 
-function mountComboOptions(optionOverrides = {}) {
-  return mount(ProductOptionField, {
+function makeSelectStub(name, extraProps = {}) {
+  return defineComponent({
+    name,
     props: {
-      option: {
-        key: 'tags',
-        type: 'comboOptions',
-        caption: 'Tags',
-        value: [],
-        required: 0,
-        ...optionOverrides,
-      },
+      options: { type: Array, default: () => [] },
+      optionLabel: { type: String, default: 'label' },
+      optionValue: { type: String, default: 'value' },
+      inputId: { type: String, default: '' },
+      ...extraProps,
     },
+    emits: ['update:modelValue', 'change'],
+    setup() {
+      return () => h('div', { class: 'select-stub' })
+    },
+  })
+}
+
+const MultiSelectStub = makeSelectStub('MultiSelect', {
+  modelValue: { type: Array, default: () => [] },
+  filter: { type: Boolean, default: false },
+})
+
+const SelectStub = makeSelectStub('SelectStub', {
+  modelValue: { type: [String, Number, Boolean, Object], default: null },
+  showClear: { type: Boolean, default: false },
+})
+
+function mountOption(option, stubs = {}) {
+  return mount(ProductOptionField, {
+    props: { option },
     global: {
       stubs: {
-        InputChips: InputChipsStub,
         Checkbox: true,
         DatePicker: true,
         InputNumber: true,
@@ -96,13 +114,28 @@ function mountComboOptions(optionOverrides = {}) {
         MultiSelect: true,
         Select: true,
         Textarea: true,
+        ...stubs,
       },
     },
   })
 }
 
-function hiddenPayload(wrapper) {
-  return wrapper.get('input[type="hidden"][name="options-tags"]').element.value
+function mountComboOptions(optionOverrides = {}) {
+  return mountOption(
+    {
+      key: 'tags',
+      type: 'comboOptions',
+      caption: 'Tags',
+      value: [],
+      required: 0,
+      ...optionOverrides,
+    },
+    { InputChips: InputChipsStub }
+  )
+}
+
+function hiddenPayload(wrapper, key = 'tags') {
+  return wrapper.get(`input[type="hidden"][name="options-${key}"]`).element.value
 }
 
 describe('ProductOptionField comboOptions (#702)', () => {
@@ -158,6 +191,111 @@ describe('ProductOptionField comboOptions (#702)', () => {
     expect(wrapper.findAll('button.combo-options-suggestion').map(b => b.text())).toEqual([
       'red',
       'green',
+    ])
+  })
+})
+
+describe('ProductOptionField select values (#1126)', () => {
+  let wrapper
+
+  afterEach(() => {
+    wrapper?.unmount()
+    wrapper = null
+  })
+
+  const multiOption = {
+    key: 'opt_m',
+    type: 'comboMultiple',
+    caption: 'Material',
+    required: 0,
+  }
+
+  it.each([
+    {
+      title: 'keeps a saved value that is not in properties.values',
+      properties: { values: ['Хлопок', 'Лён'] },
+      value: [{ value: 'Сатин' }],
+      expected: [
+        { label: 'Хлопок', value: 'Хлопок' },
+        { label: 'Лён', value: 'Лён' },
+        { label: 'Сатин', value: 'Сатин' },
+      ],
+    },
+    {
+      title: 'keeps saved values when the option has no values list at all',
+      properties: {},
+      value: [{ value: 'Сатин' }],
+      expected: [{ label: 'Сатин', value: 'Сатин' }],
+    },
+    {
+      title: 'does not duplicate a value that is already in properties.values',
+      properties: { values: ['Хлопок', 'Лён'] },
+      value: [{ value: 'Хлопок' }],
+      expected: [
+        { label: 'Хлопок', value: 'Хлопок' },
+        { label: 'Лён', value: 'Лён' },
+      ],
+    },
+  ])('$title (comboMultiple)', ({ properties, value, expected }) => {
+    wrapper = mountOption({ ...multiOption, properties, value }, { MultiSelect: MultiSelectStub })
+
+    expect(wrapper.findComponent(MultiSelectStub).props('options')).toEqual(expected)
+    expect(JSON.parse(hiddenPayload(wrapper, 'opt_m'))).toEqual(value.map(item => item.value))
+  })
+
+  it('drops empty saved entries entirely', () => {
+    wrapper = mountOption(
+      {
+        ...multiOption,
+        properties: { values: ['Хлопок'] },
+        value: [{ value: '' }, { value: 'Сатин' }],
+      },
+      { MultiSelect: MultiSelectStub }
+    )
+
+    expect(wrapper.findComponent(MultiSelectStub).props('options')).toEqual([
+      { label: 'Хлопок', value: 'Хлопок' },
+      { label: 'Сатин', value: 'Сатин' },
+    ])
+    expect(JSON.parse(hiddenPayload(wrapper, 'opt_m'))).toEqual(['Сатин'])
+  })
+
+  it('keeps a saved value that is not in properties.values (combobox)', () => {
+    wrapper = mountOption(
+      {
+        key: 'size',
+        type: 'combobox',
+        caption: 'Size',
+        required: 0,
+        properties: { values: ['S', 'M'] },
+        value: 'XL',
+      },
+      { Select: SelectStub }
+    )
+
+    expect(wrapper.findComponent(SelectStub).props('options')).toEqual([
+      { label: 'S', value: 'S' },
+      { label: 'M', value: 'M' },
+      { label: 'XL', value: 'XL' },
+    ])
+  })
+
+  it('keeps a saved value that is not in properties.values (comboColors)', () => {
+    wrapper = mountOption(
+      {
+        key: 'color',
+        type: 'comboColors',
+        caption: 'Color',
+        required: 0,
+        properties: { values: [{ value: 'Red', name: '#ff0000' }] },
+        value: [{ value: 'Blue' }],
+      },
+      { MultiSelect: MultiSelectStub }
+    )
+
+    expect(wrapper.findComponent(MultiSelectStub).props('options')).toEqual([
+      { label: 'Red', value: 'Red', color: '#ff0000' },
+      { label: 'Blue', value: 'Blue' },
     ])
   })
 })
