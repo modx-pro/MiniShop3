@@ -26,7 +26,8 @@ class Update extends UpdateProcessor
     /**
      * Values parsed from options-* request fields in beforeSet(). On MODX 3, getProperty('options') is
      * often empty after the parent afterSave() call, so this copy is used for
-     * ProductDataService::saveOptions(..., removeOther: true) — #199. Null if the request had no options-*.
+     * ProductDataService::saveOptions(..., removeOther: false) — #199, #1125.
+     * Null if the request had no options-*.
      *
      * @var array<string, mixed>|null
      */
@@ -134,8 +135,12 @@ class Update extends UpdateProcessor
             /** @var \MiniShop3\Model\msProductData $productData */
             $productData = $this->object->loadData();
             if ($productData) {
+                // removeOther=false (#1125): the form renders only options bound to the product's
+                // categories, so a key missing from the request was not necessarily removed by the
+                // user. Every rendered field posts its options-* input (empty for clearable types),
+                // so explicit clears still delete values (#199).
                 $service = $this->modx->services->get('ms3_product_data_service');
-                $service->saveOptions($productData, $this->ms3ProductFormOptions, true);
+                $service->saveOptions($productData, $this->ms3ProductFormOptions, false);
             }
         }
 
