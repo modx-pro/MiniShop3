@@ -60,7 +60,7 @@ class msProductFile extends xPDOSimpleObject
      *
      * @return bool|string
      */
-    public function prepareSource(modMediaSource $mediaSource = null)
+    public function prepareSource(?modMediaSource $mediaSource = null)
     {
         if ($mediaSource) {
             $this->mediaSource = $mediaSource;
@@ -130,7 +130,7 @@ class msProductFile extends xPDOSimpleObject
      *
      * @return bool|string
      */
-    public function generateThumbnails(modMediaSource $mediaSource = null)
+    public function generateThumbnails(?modMediaSource $mediaSource = null)
     {
         if ($this->get('type') != 'image' || $this->get('parent_id') != 0) {
             return true;
