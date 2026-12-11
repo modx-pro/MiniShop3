@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MiniShop3\Services\Product\Import;
 
+use MiniShop3\Utils\PathBoundary;
+
 /**
  * Resolves import CSV and gallery asset paths under MODX base (path traversal guard).
  */
@@ -27,7 +29,7 @@ final class ImportCsvPathGuard
      */
     public static function resolveCsvFileUnderBase(string $file, string $basePath): ?string
     {
-        if ($file === '' || !preg_match('/\.csv$/i', $file)) {
+        if ($file === '' || $basePath === '' || !preg_match('/\.csv$/i', $file)) {
             return null;
         }
 
@@ -41,7 +43,7 @@ final class ImportCsvPathGuard
             : str_replace('//', '/', rtrim($basePath, '/\\') . '/' . ltrim($file, '/\\'));
 
         $realPath = realpath($candidate);
-        if ($realPath === false || !str_starts_with($realPath, $realBasePath)) {
+        if ($realPath === false || !PathBoundary::isInside($realPath, $realBasePath) || !is_file($realPath)) {
             return null;
         }
 
@@ -53,7 +55,7 @@ final class ImportCsvPathGuard
      */
     public static function resolveAssetUnderBase(string $relativePath, string $basePath): ?string
     {
-        if ($relativePath === '' || self::isAbsolutePath($relativePath)) {
+        if ($relativePath === '' || $basePath === '' || self::isAbsolutePath($relativePath)) {
             return null;
         }
 
@@ -68,7 +70,7 @@ final class ImportCsvPathGuard
 
         $candidate = str_replace('//', '/', rtrim($basePath, '/\\') . '/' . ltrim($relativePath, '/\\'));
         $realPath = realpath($candidate);
-        if ($realPath === false || !str_starts_with($realPath, $realBasePath) || !is_file($realPath)) {
+        if ($realPath === false || !PathBoundary::isInside($realPath, $realBasePath) || !is_file($realPath)) {
             return null;
         }
 
