@@ -327,10 +327,22 @@ class OrderSubmitHandler
         }
 
         $thanksId = $this->modx->getOption('ms3_order_redirect_thanks_id', null, 1);
-        $redirect = $this->modx->makeUrl($thanksId, $ctx, ['msorder' => $msOrder->get('uuid')]);
-        $paymentResponse['data']['redirect'] = $redirect;
+        $paymentResponse['data']['redirect'] = $this->buildThanksRedirect($thanksId, $ctx, $msOrder->get('uuid'));
 
         return $paymentResponse;
+    }
+
+    /**
+     * Absolute URL of the thanks page for the post-submit redirect.
+     *
+     * 'full' scheme is required (#891): the default makeUrl() scheme returns a
+     * path without a leading slash, and browsers resolve it against the
+     * current page — a checkout form outside the site root sent customers to
+     * a 404 after the order was already created.
+     */
+    private function buildThanksRedirect(mixed $thanksId, string $ctx, mixed $uuid): string
+    {
+        return (string) $this->modx->makeUrl($thanksId, $ctx, ['msorder' => $uuid], 'full');
     }
 
     /**

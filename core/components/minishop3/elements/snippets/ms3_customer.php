@@ -41,7 +41,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'logout') {
     }
 
     $loginPageId = $modx->getOption('ms3_customer_login_page_id', null, 1);
-    $modx->sendRedirect($modx->makeUrl($loginPageId));
+    $modx->sendRedirect($modx->makeUrl($loginPageId, '', '', 'full'));
     exit;
 }
 
@@ -66,10 +66,16 @@ try {
             return [
                 'authorized' => false,
                 'login_url' => $modx->makeUrl(
-                    $modx->getOption('ms3_customer_login_page_id', null, 1)
+                    $modx->getOption('ms3_customer_login_page_id', null, 1),
+                    '',
+                    '',
+                    'full'
                 ),
                 'register_url' => $modx->makeUrl(
-                    $modx->getOption('ms3_customer_register_page_id', null, 1)
+                    $modx->getOption('ms3_customer_register_page_id', null, 1),
+                    '',
+                    '',
+                    'full'
                 ),
             ];
         }

@@ -189,10 +189,16 @@ abstract class CustomerPageService
 
         $chunk = $this->pdoFetch->getChunk($tpl, [
             'login_url' => $this->modx->makeUrl(
-                $this->modx->getOption('ms3_customer_login_page_id', null, 1)
+                $this->modx->getOption('ms3_customer_login_page_id', null, 1),
+                '',
+                '',
+                'full'
             ),
             'register_url' => $this->modx->makeUrl(
-                $this->modx->getOption('ms3_customer_register_page_id', null, 1)
+                $this->modx->getOption('ms3_customer_register_page_id', null, 1),
+                '',
+                '',
+                'full'
             ),
         ]);
 
