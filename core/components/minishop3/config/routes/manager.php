@@ -912,20 +912,22 @@ $router->group('/api/mgr', function ($router) use ($modx) {
         $router->delete('/{id}', function ($params) use ($modx) {
             return (new \MiniShop3\Controllers\Api\Manager\OrdersController($modx))->delete($params);
         });
+        // Route identifiers win over body keys: a body `order_product_id`/`id`
+        // must not silently retarget the operation to another line/order (#940).
         $router->post('/{id}/products', function ($params) use ($modx) {
             $data = json_decode(file_get_contents('php://input'), true) ?: [];
             return (new \MiniShop3\Controllers\Api\Manager\OrdersController($modx))
-                ->addProduct(array_merge($params, $data));
+                ->addProduct(array_merge($data, $params));
         });
         $router->put('/{id}/products/{order_product_id}', function ($params) use ($modx) {
             $data = json_decode(file_get_contents('php://input'), true) ?: [];
             return (new \MiniShop3\Controllers\Api\Manager\OrdersController($modx))
-                ->updateProduct(array_merge($params, $data));
+                ->updateProduct(array_merge($data, $params));
         });
         $router->delete('/{id}/products/{order_product_id}', function ($params) use ($modx) {
             $data = json_decode(file_get_contents('php://input'), true) ?: [];
             return (new \MiniShop3\Controllers\Api\Manager\OrdersController($modx))
-                ->deleteProduct(array_merge($params, $data));
+                ->deleteProduct(array_merge($data, $params));
         });
         $router->put('/{id}/shipment', function ($params) use ($modx) {
             $data = json_decode(file_get_contents('php://input'), true) ?: [];

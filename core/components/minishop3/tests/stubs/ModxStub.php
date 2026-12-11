@@ -121,3 +121,15 @@ class modX
     {
     }
 }
+
+/**
+ * Minimal modSystemEvent stub: services reference MODE_NEW/MODE_UPD constants
+ * when building plugin event contexts.
+ */
+if (!class_exists(modSystemEvent::class, false)) {
+    class modSystemEvent
+    {
+        public const MODE_NEW = 'new';
+        public const MODE_UPD = 'upd';
+    }
+}
