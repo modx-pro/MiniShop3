@@ -3,6 +3,7 @@
 namespace MiniShop3\Processors\Utilities\Import;
 
 use MiniShop3\Services\Product\Import\ProductImportService;
+use MiniShop3\Utils\PathBoundary;
 use MODX\Revolution\Processors\Processor;
 
 /**
@@ -51,8 +52,9 @@ class Preview extends Processor
                 return $this->failure($this->modx->lexicon('ms3_utilities_import_file_nf', ['path' => $fullPath]));
             }
 
-            // Path traversal protection
-            if (!str_starts_with($realPath, $realBasePath)) {
+            // Path traversal protection: boundary by directory component,
+            // a bare prefix also matches sibling dirs (site-backup) — #924.
+            if (!PathBoundary::isInside($realPath, $realBasePath)) {
                 return $this->failure($this->modx->lexicon('ms3_utilities_import_file_outside'));
             }
 

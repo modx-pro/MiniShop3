@@ -119,6 +119,68 @@ final class ImportCsvDecompositionTest extends TestCase
         $this->assertSame(realpath($csvPath), $resolved);
     }
 
+    public function testPathGuardRejectsSiblingCsvWithSharedPrefix(): void
+    {
+        $base = $this->tempBase . '/site';
+        $sibling = $this->tempBase . '/site-backup';
+        mkdir($base);
+        mkdir($sibling);
+        file_put_contents($sibling . '/export.csv', "a;b\n");
+        file_put_contents($base . '/inside.csv', "a;b\n");
+
+        // Absolute path into the sibling directory sharing the "/site" prefix.
+        $this->assertNull(
+            ImportCsvPathGuard::resolveCsvFileUnderBase($sibling . '/export.csv', $base . '/'),
+            'Sibling directory with a shared name prefix must not pass as inside base'
+        );
+        // Relative traversal into the sibling directory.
+        $this->assertNull(
+            ImportCsvPathGuard::resolveCsvFileUnderBase('../site-backup/export.csv', $base . '/'),
+            'Relative traversal into a sibling directory must be rejected'
+        );
+        // A file directly inside the base still resolves.
+        $this->assertSame(
+            realpath($base . '/inside.csv'),
+            ImportCsvPathGuard::resolveCsvFileUnderBase('inside.csv', $base . '/')
+        );
+    }
+
+    public function testPathGuardRejectsAssetResolvedThroughSymlinkToSibling(): void
+    {
+        if (!function_exists('symlink')) {
+            $this->markTestSkipped('symlink() unavailable');
+        }
+
+        $base = $this->tempBase . '/site';
+        $sibling = $this->tempBase . '/site-assets';
+        mkdir($base);
+        mkdir($sibling);
+        file_put_contents($sibling . '/photo.jpg', 'jpeg');
+        file_put_contents($sibling . '/export.csv', "a;b\n");
+        file_put_contents($base . '/local.jpg', 'jpeg');
+
+        if (!@symlink($sibling, $base . '/linked')) {
+            $this->markTestSkipped('Cannot create symlink in temp dir');
+        }
+
+        $this->assertNull(
+            ImportCsvPathGuard::resolveAssetUnderBase('linked/photo.jpg', $base . '/'),
+            'Asset escaping through a symlink to a sibling directory must be rejected'
+        );
+        $this->assertNull(
+            ImportCsvPathGuard::resolveCsvFileUnderBase($base . '/linked/export.csv', $base . '/'),
+            'CSV escaping through a symlink to a sibling directory must be rejected'
+        );
+        $this->assertNull(
+            ImportCsvPathGuard::resolveCsvFileUnderBase('linked/export.csv', $base . '/'),
+            'Relative CSV escaping through a symlink must be rejected'
+        );
+        $this->assertSame(
+            realpath($base . '/local.jpg'),
+            ImportCsvPathGuard::resolveAssetUnderBase('local.jpg', $base . '/')
+        );
+    }
+
     private function removeDir(string $dir): void
     {
         if (!is_dir($dir)) {
@@ -130,7 +192,13 @@ final class ImportCsvDecompositionTest extends TestCase
                 continue;
             }
             $path = $dir . '/' . $entry;
-            is_dir($path) ? $this->removeDir($path) : @unlink($path);
+            if (is_link($path)) {
+                @unlink($path);
+            } elseif (is_dir($path)) {
+                $this->removeDir($path);
+            } else {
+                @unlink($path);
+            }
         }
 
         @rmdir($dir);
