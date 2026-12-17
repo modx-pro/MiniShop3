@@ -37,11 +37,17 @@
 
 use MiniShop3\Router\Response;
 use MiniShop3\Middleware\CorsMiddleware;
+use MiniShop3\Middleware\RateLimitMiddleware;
+use MiniShop3\Middleware\RequestIdentity;
+use MiniShop3\Middleware\TokenFinalizeMiddleware;
 use MiniShop3\Middleware\TokenMiddleware;
+use MiniShop3\Services\RateLimit\RateLimitStoreFactory;
 
 // Пример: группа с префиксом и middleware (раскомментируйте после копирования в .php).
 // CorsMiddleware помечает группу как CORS-capable: Router отвечает на OPTIONS только
 // через него, не входя в остальной middleware stack (405 без Cors; см. #706).
+// Порядок TokenMiddleware → RateLimitMiddleware → TokenFinalizeMiddleware важен:
+// 401 и выпуск гостевого токена выполняются после проверки лимита (#1136).
 /*
 $corsMiddleware = new CorsMiddleware([
     'allowed_origins' => $modx->getOption('ms3_cors_allowed_origins', null, ''),
@@ -51,9 +57,23 @@ $corsMiddleware = new CorsMiddleware([
     'max_age' => 86400,
 ]);
 
+$requestIdentity = new RequestIdentity();
+$apiMiddlewares = [
+    $corsMiddleware,
+    new TokenMiddleware($modx, $requestIdentity),
+    new RateLimitMiddleware(
+        $modx->getOption('ms3_rate_limit_max_attempts', null, 60),
+        $modx->getOption('ms3_rate_limit_decay_seconds', null, 60),
+        RateLimitStoreFactory::fromModx($modx),
+        (string) $modx->getOption('ms3_rate_limit_trusted_proxies', null, ''),
+        $requestIdentity
+    ),
+    new TokenFinalizeMiddleware($modx, $requestIdentity),
+];
+
 $router->group('/api/v1/myaddon', function ($router) use ($modx) {
     $router->get('/ping', function (array $vars, \MODX\Revolution\modX $modx) {
         return Response::success(['ok' => true]);
     });
-}, [$corsMiddleware, new TokenMiddleware($modx)]);
+}, $apiMiddlewares);
 */

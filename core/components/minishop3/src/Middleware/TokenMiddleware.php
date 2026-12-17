@@ -4,8 +4,6 @@ namespace MiniShop3\Middleware;
 
 use MiniShop3\Router\Middleware\MiddlewareInterface;
 use MiniShop3\Router\ApiErrorCode;
-use MiniShop3\Router\HttpStatus;
-use MiniShop3\Router\Response;
 use MiniShop3\Services\TokenService;
 use MiniShop3\Utils\CookieHelper;
 use MiniShop3\Utils\SessionHelper;
@@ -24,12 +22,20 @@ use MODX\Revolution\modX;
  * Cookie injection at start of handle() copies $_COOKIE['ms3_token'] → $_REQUEST['ms3_token']
  * for backward compatibility with controllers reading $_REQUEST.
  *
- * Public endpoints (catalog, health, token/get): token is optional.
- * Non-public endpoints (including cart/get) without a token auto-mint an anonymous API token.
+ * Public endpoints (token/get, logout): token is optional. Catalog and health
+ * routes do not use this middleware at all.
+ * Non-public endpoints (including cart/get) without a token are marked for minting;
+ * TokenFinalizeMiddleware mints the anonymous API token after the rate limit passed.
+ *
+ * Runs before RateLimitMiddleware: it may open the PHP session and hydrate a
+ * validated token, but it never rejects or mints. The 401 and the mint are
+ * deferred to TokenFinalizeMiddleware so the limiter gates both.
  */
 class TokenMiddleware implements MiddlewareInterface
 {
     private modX $modx;
+
+    private RequestIdentity $identity;
 
     /** @var list<string> Prefixes matched exactly or as path segment; missing token skips auto-mint */
     private array $publicRoutes = [
@@ -62,15 +68,17 @@ class TokenMiddleware implements MiddlewareInterface
 
     /**
      * @param modX $modx MODX instance
+     * @param RequestIdentity|null $identity Shared request identity (RateLimitMiddleware buckets)
      */
-    public function __construct(modX $modx)
+    public function __construct(modX $modx, ?RequestIdentity $identity = null)
     {
         $this->modx = $modx;
+        $this->identity = $identity ?? new RequestIdentity();
     }
 
     /**
      * @param array $params URL parameters from router
-     * @return Response|null Return Response to stop execution, or null to continue
+     * @return null Always continues; the 401/mint is applied by TokenFinalizeMiddleware
      */
     public function handle(array $params)
     {
@@ -108,10 +116,12 @@ class TokenMiddleware implements MiddlewareInterface
         $token = TokenService::resolveTokenFromRequest();
 
         // If a token is present, always validate it (do not skip via session bypass).
-        if (!empty($token)) {
+        if ($token !== '') {
             $resolved = $tokenService->resolveApiToken($token);
 
-            if ($resolved['reason'] === 'ok') {
+            if ($resolved['reason'] === 'ok' && $resolved['token'] !== null) {
+                // Only a token validated against the database may change the rate-limit identity.
+                $this->identity->markVerified((int) $resolved['token']->get('customer_id'));
                 $tokenService->syncSessionFromToken($resolved['token']);
                 $_REQUEST['ms3_token'] = $token;
 
@@ -126,7 +136,8 @@ class TokenMiddleware implements MiddlewareInterface
                         modX::LOG_LEVEL_INFO,
                         '[TokenMiddleware] Rejected expired API token.'
                     );
-                    return $this->unauthorizedError(ApiErrorCode::TOKEN_EXPIRED, 'ms3_err_token_expired');
+                    // Deferred: TokenFinalizeMiddleware sends the 401 after the rate limit.
+                    $this->identity->markRejected(ApiErrorCode::TOKEN_EXPIRED, 'ms3_err_token_expired');
                 }
             } elseif (!$isPublic) {
                 $this->modx->log(
@@ -134,38 +145,23 @@ class TokenMiddleware implements MiddlewareInterface
                     '[TokenMiddleware] Token not found in database.'
                 );
                 // Keep machine-stable keys in message — ApiClient.isTokenError() matches them
-                return $this->unauthorizedError(ApiErrorCode::TOKEN_INVALID, 'ms3_err_token_invalid');
+                $this->identity->markRejected(ApiErrorCode::TOKEN_INVALID, 'ms3_err_token_invalid');
             }
-        } elseif (!$isPublic && !empty($_SESSION['ms3']['customer_id'])) {
+
+            return null;
+        }
+
+        if (!$isPublic && !empty($_SESSION['ms3']['customer_id'])) {
             // Stale session identity without a resolvable token must not bypass revoke.
             $this->clearClientTokenState();
         }
 
-        // No valid token found
         if (!$isPublic) {
-            $result = $tokenService->generateCustomerToken();
-
-            if (!empty($result['token'])) {
-                $_REQUEST['ms3_token'] = $result['token'];
-                return null;
-            }
-
-            return Response::errorWithCode(
-                ApiErrorCode::INTERNAL_ERROR,
-                'ms3_customer_err_token_create',
-                HttpStatus::INTERNAL_SERVER_ERROR
-            );
+            // Mint is deferred until after the rate limit (TokenFinalizeMiddleware).
+            $this->identity->markMintRequired();
         }
 
         return null;
-    }
-
-    /**
-     * Token reject / mint failure (401 + machine error_code).
-     */
-    private function unauthorizedError(string $errorCode, string $message): Response
-    {
-        return Response::errorWithCode($errorCode, $message, HttpStatus::UNAUTHORIZED);
     }
 
     /**

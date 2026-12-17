@@ -576,6 +576,11 @@ return [
         'xtype' => 'numberfield',
         'area' => 'ms3_api',
     ],
+    'ms3_rate_limit_trusted_proxies' => [
+        'value' => '',
+        'xtype' => 'textfield',
+        'area' => 'ms3_api',
+    ],
     'ms3_rate_limit_store' => [
         'value' => 'file',
         'xtype' => 'textfield',

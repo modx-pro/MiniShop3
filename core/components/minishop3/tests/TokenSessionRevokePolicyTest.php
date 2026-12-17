@@ -81,8 +81,12 @@ if (!str_contains($middlewareSource, '/api/v1/customer/logout')) {
     $fail('TokenMiddleware publicRoutes must include customer logout');
 }
 
-if (!preg_match('#post\s*\(\s*[\'"]/logout[\'"][\s\S]*?\[\s*\$tokenMiddleware\s*\]#', $webRoutesSource)) {
+if (!preg_match('#post\s*\(\s*[\'"]/logout[\'"][\s\S]*?return\s+\$customerAuth\(\)->logout\(\);\s*\}\s*,\s*\$authMiddlewares\s*\)#', $webRoutesSource)) {
     $fail('logout route must use tokenMiddleware for Bearer/cookie identity');
+}
+
+if (!preg_match('#\$authMiddlewares\s*=\s*\[\s*\$tokenMiddleware\s*,#', $webRoutesSource)) {
+    $fail('authMiddlewares must start with tokenMiddleware');
 }
 
 fwrite(STDOUT, "OK TokenSessionRevokePolicyTest\n");

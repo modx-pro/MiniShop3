@@ -274,9 +274,11 @@ $_lang['setting_ms3_web_catalog_respect_resource_groups_desc'] = 'When enabled, 
 $_lang['setting_ms3_cors_allowed_origins'] = 'Allowed CORS origins';
 $_lang['setting_ms3_cors_allowed_origins_desc'] = 'Comma-separated origins allowed to call the Web API (e.g. https://shop.example.com). Empty = no cross-origin CORS (same-origin only). Use "*" for any origin without credentials; for headless with cookies list explicit domains.';
 $_lang['setting_ms3_rate_limit_max_attempts'] = 'API rate limit';
-$_lang['setting_ms3_rate_limit_max_attempts_desc'] = 'Maximum number of API requests per time period. Default is 60.';
+$_lang['setting_ms3_rate_limit_max_attempts_desc'] = 'Maximum number of API requests per time period for one bucket: a customer (by customer id) or an IP address. Read (GET/HEAD) and write counters are separate, so the effective total is up to twice this value. Guest requests without a customer token are counted by IP and share the limit behind one proxy/NAT until trusted proxies are configured. Default is 60.';
 $_lang['setting_ms3_rate_limit_decay_seconds'] = 'Rate limit time window (seconds)';
 $_lang['setting_ms3_rate_limit_decay_seconds_desc'] = 'Time window in seconds for counting rate limit. Default is 60 seconds.';
+$_lang['setting_ms3_rate_limit_trusted_proxies'] = 'Trusted proxies for rate limit';
+$_lang['setting_ms3_rate_limit_trusted_proxies_desc'] = 'Comma-separated IPs and CIDR ranges (e.g. 10.0.0.0/8, 172.16.0.5, 2a06:98c0::/29). X-Forwarded-For is read only when REMOTE_ADDR is in this list, so behind Cloudflare/nginx requests without a customer token get a counter for their real IP. Empty by default: REMOTE_ADDR is used. List every hop of the chain (Cloudflare → nginx → PHP), keep ranges narrow and firewall the origin — otherwise a client can spoof the header.';
 $_lang['setting_ms3_rate_limit_store'] = 'Rate limit storage driver';
 $_lang['setting_ms3_rate_limit_store_desc'] = 'Counter backend: file (default, single PHP node), redis or memcached for multi-node. MS3_RATE_LIMIT_STORE env overrides this setting.';
 $_lang['setting_ms3_rate_limit_storage_path'] = 'Rate limit file storage path';

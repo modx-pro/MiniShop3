@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- Web API rate limit behind a proxy no longer puts every buyer into one shared IP bucket. A validated customer token is counted per customer id (stable across token rotation), everything else per client IP; `X-Forwarded-For` is honoured only from proxies listed in the new `ms3_rate_limit_trusted_proxies` setting (IP/CIDR, empty by default). Token rejection and guest-token minting are deferred until after the limit, so a 429 no longer returns a fresh token and an invalid token no longer skips the limiter. Read (GET/HEAD) and write requests use separate counters, so the effective total per bucket is up to twice `ms3_rate_limit_max_attempts`. Guest traffic stays IP-bound: anonymous buyers behind one NAT/proxy share a bucket until trusted proxies are configured (#1136).
+
+### Changed
+- `TokenMiddleware` no longer returns a 401 or mints a guest token itself: it records the outcome in `RequestIdentity`, and `TokenFinalizeMiddleware` (after the rate limiter) applies it. Addon route stacks that used `TokenMiddleware` alone must add `TokenFinalizeMiddleware` after their limiter; see `config/ms3.routes.d/web/example-addon.php.dist`.
+
 ## [1.15.0-beta1]
 
 No breaking changes. Upgrade through the MODX package manager as usual.

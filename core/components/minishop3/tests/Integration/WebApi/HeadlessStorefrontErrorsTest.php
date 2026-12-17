@@ -246,6 +246,24 @@ final class HeadlessStorefrontErrorsTest extends WebApiTestCase
         $this->assertApiError($res, HttpStatus::BAD_REQUEST, 'ms3_err_payment_not_linked');
     }
 
+    public function testRateLimitWinsOverMintAndTokenRejection(): void
+    {
+        $this->modx->setOptions(['ms3_rate_limit_max_attempts' => 0]);
+        $this->router = $this->buildRouter($this->modx);
+
+        // No token: TokenMiddleware would mint, but the limiter must win.
+        $res = $this->dispatch('POST', '/api/v1/cart/add', [], [
+            'id' => JourneyProductCatalog::FIXTURE_PRODUCT_ID,
+            'count' => 1,
+        ]);
+        $this->assertApiError($res, HttpStatus::TOO_MANY_REQUESTS, 'ms3_err_rate_limit');
+        self::assertSame('', $this->lastMs3Token());
+
+        // Invalid token: the deferred 401 must also lose to the limiter.
+        $res = $this->dispatch('GET', '/api/v1/cart/get', [], [], [], 'garbage-token');
+        $this->assertApiError($res, HttpStatus::TOO_MANY_REQUESTS, 'ms3_err_rate_limit');
+    }
+
     public function testCustomerOrdersAsGuestReturns401(): void
     {
         $token = $this->modx->journeyTokens->generateCustomerToken()['token'];

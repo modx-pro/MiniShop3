@@ -30,12 +30,15 @@
 
 use MiniShop3\Router\Response;
 use MiniShop3\Middleware\TokenMiddleware;
+use MiniShop3\Middleware\TokenFinalizeMiddleware;
 use MiniShop3\Middleware\CorsMiddleware;
 use MiniShop3\Middleware\RateLimitMiddleware;
+use MiniShop3\Middleware\RequestIdentity;
 use MiniShop3\Middleware\ServiceCheckMiddleware;
 use MiniShop3\Services\RateLimit\RateLimitStoreFactory;
 
-$tokenMiddleware = new TokenMiddleware($modx);
+$requestIdentity = new RequestIdentity();
+$tokenMiddleware = new TokenMiddleware($modx, $requestIdentity);
 $corsMiddleware = new CorsMiddleware([
     'allowed_origins' => $modx->getOption('ms3_cors_allowed_origins', null, ''),
     'allowed_methods' => ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
@@ -46,10 +49,18 @@ $corsMiddleware = new CorsMiddleware([
 $rateLimitMiddleware = new RateLimitMiddleware(
     $modx->getOption('ms3_rate_limit_max_attempts', null, 60),
     $modx->getOption('ms3_rate_limit_decay_seconds', null, 60),
-    RateLimitStoreFactory::fromModx($modx)
+    RateLimitStoreFactory::fromModx($modx),
+    (string) $modx->getOption('ms3_rate_limit_trusted_proxies', null, ''),
+    $requestIdentity
 );
+$tokenFinalizeMiddleware = new TokenFinalizeMiddleware($modx, $requestIdentity);
+// TokenMiddleware must run before RateLimitMiddleware so only a verified token
+// selects the identity bucket, and TokenFinalizeMiddleware after it so a
+// rate-limited request does not get a fresh token or a 401 bypass (#1136).
+$publicMiddlewares = [$rateLimitMiddleware];
+$authMiddlewares = [$tokenMiddleware, $rateLimitMiddleware, $tokenFinalizeMiddleware];
 $serviceCheckMiddleware = new ServiceCheckMiddleware($modx);
-$router->group('/api/v1', function ($router) use ($modx, $tokenMiddleware) {
+$router->group('/api/v1', function ($router) use ($modx, $authMiddlewares, $publicMiddlewares) {
 
     $router->group('/cart', function ($router) use ($modx) {
         $router->post('/add', function ($params) use ($modx) {
@@ -76,7 +87,7 @@ $router->group('/api/v1', function ($router) use ($modx, $tokenMiddleware) {
             $controller = new \MiniShop3\Controllers\Api\Web\CartController($modx);
             return $controller->clean($params);
         });
-    }, [$tokenMiddleware]);
+    }, $authMiddlewares);
 
     $router->group('/order', function ($router) use ($modx) {
         $router->get('/get', function ($params) use ($modx) {
@@ -135,35 +146,35 @@ $router->group('/api/v1', function ($router) use ($modx, $tokenMiddleware) {
             $controller = new \MiniShop3\Controllers\Api\Web\OrderController($modx);
             return $controller->getDeliveryRequiresFields($params);
         });
-    }, [$tokenMiddleware]);
+    }, $authMiddlewares);
 
-    $router->group('/customer', function ($router) use ($modx, $tokenMiddleware) {
+    $router->group('/customer', function ($router) use ($modx, $authMiddlewares, $publicMiddlewares) {
         $customerAuth = static fn (): \MiniShop3\Controllers\Api\Web\CustomerAuthController =>
             new \MiniShop3\Controllers\Api\Web\CustomerAuthController($modx);
 
         $router->post('/login', function () use ($customerAuth) {
             return $customerAuth()->loginFromRequest();
-        });
+        }, $publicMiddlewares);
 
         $router->post('/register', function () use ($customerAuth) {
             return $customerAuth()->registerFromRequest();
-        });
+        }, $publicMiddlewares);
 
         $router->get('/me', function () use ($customerAuth) {
             return $customerAuth()->me();
-        }, [$tokenMiddleware]);
+        }, $authMiddlewares);
 
         $router->post('/logout', function () use ($customerAuth) {
             return $customerAuth()->logout();
-        }, [$tokenMiddleware]);
+        }, $authMiddlewares);
 
         $router->post('/forgot-password', function () use ($customerAuth) {
             return $customerAuth()->forgotPasswordFromRequest();
-        });
+        }, $publicMiddlewares);
 
         $router->post('/reset-password', function () use ($customerAuth) {
             return $customerAuth()->resetPasswordFromRequest();
-        });
+        }, $publicMiddlewares);
 
         $router->post('/add', function () use ($modx) {
             $ms3 = $modx->services->get('ms3');
@@ -172,7 +183,7 @@ $router->group('/api/v1', function ($router) use ($modx, $tokenMiddleware) {
 
             $controller = new \MiniShop3\Controllers\Api\Web\CustomerProfileController($modx, $ms3);
             return $controller->updateField($data);
-        }, [$tokenMiddleware]);
+        }, $authMiddlewares);
 
         $router->get('/token/get', function () use ($modx) {
             $ms3 = $modx->services->get('ms3');
@@ -184,11 +195,11 @@ $router->group('/api/v1', function ($router) use ($modx, $tokenMiddleware) {
             } else {
                 return Response::error($response['message'] ?? 'Token generation failed', $response['code'] ?? 500);
             }
-        }, [$tokenMiddleware]);
+        }, $authMiddlewares);
 
         $router->post('/token/refresh', function () use ($customerAuth) {
             return $customerAuth()->refreshToken();
-        }, [$tokenMiddleware]);
+        }, $authMiddlewares);
 
         $router->group('/addresses', function ($router) use ($modx) {
             $router->get('', function ($params) use ($modx) {
@@ -225,7 +236,7 @@ $router->group('/api/v1', function ($router) use ($modx, $tokenMiddleware) {
                 $controller = new \MiniShop3\Controllers\Api\Web\CustomerAddressController($modx);
                 return $controller->setDefault($params);
             });
-        }, [$tokenMiddleware]);
+        }, $authMiddlewares);
 
         $router->put('/profile', function () use ($modx) {
             $ms3 = $modx->services->get('ms3');
@@ -234,38 +245,38 @@ $router->group('/api/v1', function ($router) use ($modx, $tokenMiddleware) {
 
             $controller = new \MiniShop3\Controllers\Api\Web\CustomerProfileController($modx, $ms3);
             return $controller->update($data);
-        }, [$tokenMiddleware]);
+        }, $authMiddlewares);
 
         $router->post('/changeAddress', function ($params) use ($modx) {
             $controller = new \MiniShop3\Controllers\Api\Web\OrderController($modx);
             return $controller->changeCustomerAddress($params);
-        }, [$tokenMiddleware]);
+        }, $authMiddlewares);
 
         $router->post('/email/resend-verification', function () use ($modx) {
             $ms3 = $modx->services->get('ms3');
             $controller = new \MiniShop3\Controllers\Api\Web\CustomerEmailController($modx, $ms3);
             return $controller->resendVerification();
-        }, [$tokenMiddleware]);
+        }, $authMiddlewares);
         $router->get('/email/verify', function ($params) use ($modx) {
             $ms3 = $modx->services->get('ms3');
             $controller = new \MiniShop3\Controllers\Api\Web\CustomerEmailController($modx, $ms3);
             return $controller->verify($params);
-        });
+        }, $publicMiddlewares);
 
         $router->get('/orders', function ($params) use ($modx) {
             $controller = new \MiniShop3\Controllers\Api\Web\CustomerOrderController($modx);
             return $controller->getList($params);
-        }, [$tokenMiddleware]);
+        }, $authMiddlewares);
 
         $router->get('/orders/{id}', function ($params) use ($modx) {
             $controller = new \MiniShop3\Controllers\Api\Web\CustomerOrderController($modx);
             return $controller->get($params);
-        }, [$tokenMiddleware]);
+        }, $authMiddlewares);
 
         $router->post('/orders/{id}/cancel', function ($params) use ($modx) {
             $controller = new \MiniShop3\Controllers\Api\Web\CustomerOrderController($modx);
             return $controller->cancel($params);
-        }, [$tokenMiddleware]);
+        }, $authMiddlewares);
     });
 
     // Public catalog — no TokenMiddleware (headless storefront without customer session)
@@ -294,7 +305,7 @@ $router->group('/api/v1', function ($router) use ($modx, $tokenMiddleware) {
             $controller = new \MiniShop3\Controllers\Api\Web\ProductController($modx);
             return $controller->getImages($params);
         });
-    });
+    }, $publicMiddlewares);
 
     // Public category catalog — no TokenMiddleware (headless nav / PLP)
     $router->group('/category', function ($router) use ($modx) {
@@ -317,7 +328,7 @@ $router->group('/api/v1', function ($router) use ($modx, $tokenMiddleware) {
             $controller = new \MiniShop3\Controllers\Api\Web\CategoryController($modx);
             return $controller->getTree($params);
         });
-    });
+    }, $publicMiddlewares);
 
     // Public checkout discovery — active deliveries / payments (no cart token)
     $router->group('/delivery', function ($router) use ($modx) {
@@ -335,7 +346,7 @@ $router->group('/api/v1', function ($router) use ($modx, $tokenMiddleware) {
             $controller = new \MiniShop3\Controllers\Api\Web\DeliveryWebhookController($modx);
             return $controller->handle($params);
         });
-    });
+    }, $publicMiddlewares);
 
     $router->group('/payment', function ($router) use ($modx) {
         $router->get('/get/{id}', function ($params) use ($modx) {
@@ -352,7 +363,7 @@ $router->group('/api/v1', function ($router) use ($modx, $tokenMiddleware) {
             $controller = new \MiniShop3\Controllers\Api\Web\PaymentWebhookController($modx);
             return $controller->handle($params);
         });
-    });
+    }, $publicMiddlewares);
 
     $router->get('/health', function () use ($modx) {
         return Response::success([
@@ -361,5 +372,5 @@ $router->group('/api/v1', function ($router) use ($modx, $tokenMiddleware) {
             'timestamp' => time(),
             'api' => 'web'
         ]);
-    });
-}, [$corsMiddleware, $rateLimitMiddleware, $serviceCheckMiddleware]);
+    }, $publicMiddlewares);
+}, [$corsMiddleware, $serviceCheckMiddleware]);

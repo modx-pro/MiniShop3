@@ -274,9 +274,11 @@ $_lang['setting_ms3_web_catalog_respect_resource_groups_desc'] = 'Если вк�
 $_lang['setting_ms3_cors_allowed_origins'] = 'Разрешённые CORS origins';
 $_lang['setting_ms3_cors_allowed_origins_desc'] = 'Origins через запятую для Web API (например https://shop.example.com). Пусто = CORS только same-origin. «*» — любой origin без credentials; для headless с cookies укажите домены явно.';
 $_lang['setting_ms3_rate_limit_max_attempts'] = 'Лимит запросов API';
-$_lang['setting_ms3_rate_limit_max_attempts_desc'] = 'Максимальное количество API запросов за период. По умолчанию 60.';
+$_lang['setting_ms3_rate_limit_max_attempts_desc'] = 'Максимальное количество API запросов за период для одного ключа (bucket): покупателя (по customer id) или IP-адреса. Счётчики чтения (GET/HEAD) и записи ведутся раздельно, поэтому суммарно допускается до удвоенного значения. Гостевые запросы без customer-токена считаются по IP и делят лимит за общим прокси/NAT, пока не настроены доверенные прокси. По умолчанию 60.';
 $_lang['setting_ms3_rate_limit_decay_seconds'] = 'Период лимита запросов (сек)';
 $_lang['setting_ms3_rate_limit_decay_seconds_desc'] = 'Временное окно в секундах для подсчёта лимита запросов. По умолчанию 60 секунд.';
+$_lang['setting_ms3_rate_limit_trusted_proxies'] = 'Доверенные прокси для rate limit';
+$_lang['setting_ms3_rate_limit_trusted_proxies_desc'] = 'IP и CIDR-подсети через запятую (например 10.0.0.0/8, 172.16.0.5, 2a06:98c0::/29). X-Forwarded-For учитывается только если REMOTE_ADDR входит в этот список, поэтому за Cloudflare/nginx запросы без customer-токена получают счётчик по реальному IP. Пусто по умолчанию: используется REMOTE_ADDR. Перечисляйте все хопы цепочки (Cloudflare → nginx → PHP), держите диапазоны узкими и закрывайте origin файрволом — иначе клиент сможет подделать заголовок.';
 $_lang['setting_ms3_rate_limit_store'] = 'Хранилище rate limit';
 $_lang['setting_ms3_rate_limit_store_desc'] = 'Драйвер счётчиков: file (по умолчанию, один PHP-узел), redis или memcached для multi-node. Переменная окружения MS3_RATE_LIMIT_STORE имеет приоритет.';
 $_lang['setting_ms3_rate_limit_storage_path'] = 'Каталог file-хранилища rate limit';
