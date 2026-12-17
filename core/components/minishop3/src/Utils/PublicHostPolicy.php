@@ -164,30 +164,6 @@ final class PublicHostPolicy
      */
     public static function inRange(string $ip, string $network, int $prefix): bool
     {
-        $packedIp = @inet_pton($ip);
-        $packedNetwork = @inet_pton($network);
-
-        if ($packedIp === false || $packedNetwork === false) {
-            return false;
-        }
-
-        if (strlen($packedIp) !== strlen($packedNetwork)) {
-            return false;
-        }
-
-        $wholeBytes = intdiv($prefix, 8);
-        $restBits = $prefix % 8;
-
-        if ($wholeBytes > 0 && strncmp($packedIp, $packedNetwork, $wholeBytes) !== 0) {
-            return false;
-        }
-
-        if ($restBits === 0) {
-            return true;
-        }
-
-        $mask = 0xff << (8 - $restBits) & 0xff;
-
-        return (ord($packedIp[$wholeBytes]) & $mask) === (ord($packedNetwork[$wholeBytes]) & $mask);
+        return IpRange::contains($ip, $network, $prefix);
     }
 }

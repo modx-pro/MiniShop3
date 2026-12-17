@@ -21,9 +21,10 @@ $fail = static function (string $message): never {
 };
 
 $middlewareSrc = file_get_contents(__DIR__ . '/../src/Middleware/TokenMiddleware.php');
+$finalizeSrc = file_get_contents(__DIR__ . '/../src/Middleware/TokenFinalizeMiddleware.php');
 $cartSrc = file_get_contents(__DIR__ . '/../src/Controllers/Api/Web/CartController.php');
 
-if ($middlewareSrc === false || $cartSrc === false) {
+if ($middlewareSrc === false || $finalizeSrc === false || $cartSrc === false) {
     $fail('unable to read source files');
 }
 
@@ -103,14 +104,14 @@ if (
 }
 
 if (
-    !str_contains($middlewareSrc, "'ms3_customer_err_token_create'")
-    && !str_contains($middlewareSrc, '"ms3_customer_err_token_create"')
+    !str_contains($finalizeSrc, "'ms3_customer_err_token_create'")
+    && !str_contains($finalizeSrc, '"ms3_customer_err_token_create"')
 ) {
-    $fail('TokenMiddleware mint failure must use ms3_customer_err_token_create');
+    $fail('TokenFinalizeMiddleware mint failure must use ms3_customer_err_token_create');
 }
 
-if (!str_contains($middlewareSrc, 'ApiErrorCode::INTERNAL_ERROR')) {
-    $fail('TokenMiddleware mint failure must use internal_error (not token_required)');
+if (!str_contains($finalizeSrc, 'ApiErrorCode::INTERNAL_ERROR')) {
+    $fail('TokenFinalizeMiddleware mint failure must use internal_error (not token_required)');
 }
 
 if (
