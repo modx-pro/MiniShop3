@@ -60,12 +60,9 @@ class ServiceRegistryFactories
             'ms3_vendor_service' => $modxOnly(),
             'ms3_delivery_service' => $modxOnly(),
             'ms3_shipment_lifecycle' => static function (modX $modx, object $services, string $class): object {
-                if (!$modx->pdo instanceof \PDO) {
-                    throw new \RuntimeException('ms3_shipment_lifecycle requires MODX PDO');
-                }
                 $prefix = (string) $modx->getOption('table_prefix', null, '');
                 $store = new PdoShipmentStore(
-                    $modx->pdo,
+                    self::requirePdo($modx, 'ms3_shipment_lifecycle'),
                     $prefix . 'ms3_shipments',
                     $prefix . 'ms3_shipment_events'
                 );
@@ -288,6 +285,24 @@ class ServiceRegistryFactories
                 );
             },
         ];
+    }
+
+    /**
+     * xPDO opens the PDO connection lazily: `$modx->pdo` stays null until the
+     * first query runs, so resolving a service during bootstrap failed even
+     * with a configured database (#990). xPDOConnection::connect() is
+     * idempotent, but it is only called when the connection is missing.
+     */
+    private static function requirePdo(modX $modx, string $service): \PDO
+    {
+        if (!$modx->pdo instanceof \PDO) {
+            $modx->connect();
+        }
+        if (!$modx->pdo instanceof \PDO) {
+            throw new \RuntimeException($service . ' requires MODX PDO');
+        }
+
+        return $modx->pdo;
     }
 
     private static function ms3(modX $modx): MiniShop3

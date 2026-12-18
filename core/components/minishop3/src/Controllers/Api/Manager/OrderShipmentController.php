@@ -120,7 +120,15 @@ class OrderShipmentController
         if (!$this->modx->services->has('ms3_shipment_lifecycle')) {
             return null;
         }
-        $lifecycle = $this->modx->services->get('ms3_shipment_lifecycle');
+        try {
+            $lifecycle = $this->modx->services->get('ms3_shipment_lifecycle');
+        } catch (\Throwable $exception) {
+            // Graceful degradation (#990): a failed PDO connection must not
+            // become an uncaught exception; callers get the standard error JSON.
+            $this->modx->log(modX::LOG_LEVEL_ERROR, 'Shipment lifecycle unavailable: ' . $exception->getMessage());
+
+            return null;
+        }
 
         return $lifecycle instanceof ShipmentLifecycleService ? $lifecycle : null;
     }
