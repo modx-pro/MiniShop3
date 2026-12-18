@@ -329,7 +329,14 @@ class CustomerOrderService
         if (!$this->modx->services->has('ms3_shipment_lifecycle')) {
             return [];
         }
-        $lifecycle = $this->modx->services->get('ms3_shipment_lifecycle');
+        try {
+            $lifecycle = $this->modx->services->get('ms3_shipment_lifecycle');
+        } catch (\Throwable $exception) {
+            // Graceful degradation (#990): no shipment block is better than a fatal page.
+            $this->modx->log(modX::LOG_LEVEL_ERROR, 'Shipment lifecycle unavailable: ' . $exception->getMessage());
+
+            return [];
+        }
         if (!$lifecycle instanceof ShipmentLifecycleService) {
             return [];
         }

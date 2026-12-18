@@ -89,6 +89,28 @@ final class OrderShipmentControllerTest extends TestCase
         }
     }
 
+    public function testGetDegradesWhenLifecycleCannotBeResolved(): void
+    {
+        $modx = $this->modx();
+        $modx->services = new class {
+            public function has(string $key): bool
+            {
+                return $key === 'ms3_shipment_lifecycle';
+            }
+
+            public function get(string $key): mixed
+            {
+                throw new \RuntimeException('ms3_shipment_lifecycle requires MODX PDO');
+            }
+        };
+
+        $data = (new OrderShipmentController($modx))->get(['id' => 10]);
+
+        self::assertFalse($data['success'] ?? true);
+        self::assertSame(HttpStatus::INTERNAL_SERVER_ERROR, $data['code'] ?? null);
+        self::assertSame(ApiErrorCode::INTERNAL_ERROR, $data['error_code'] ?? null);
+    }
+
     /**
      * @param array<string, mixed> $services
      */

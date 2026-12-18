@@ -75,12 +75,12 @@ class DeliveryWebhookController
             return $this->fail('ms3_err_shipment_webhook_invalid', HttpStatus::BAD_REQUEST, ApiErrorCode::BAD_REQUEST);
         }
 
-        /** @var ShipmentLifecycleService $lifecycle */
-        $lifecycle = $this->modx->services->get('ms3_shipment_lifecycle');
         $class = $method->get('class');
         $provider = is_string($class) && $class !== '' ? $class : $handler::class;
 
         try {
+            /** @var ShipmentLifecycleService $lifecycle */
+            $lifecycle = $this->modx->services->get('ms3_shipment_lifecycle');
             $shipment = $lifecycle->applyProviderEvent($event, $deliveryId, $provider);
         } catch (ShipmentLifecycleException $exception) {
             return $this->fromLifecycle($exception);
