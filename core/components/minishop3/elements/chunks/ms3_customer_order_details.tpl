@@ -1,4 +1,4 @@
-<div class="ms3-customer-order-details" data-api-url="{$api_url|default:''}">
+<div class="ms3-customer-order-details" data-api-url="{$api_url|default:''|e}">
     {* Навигация назад *}
     <div class="mb-3">
         <a href="{'ms3_customer_orders_page_id' | option | url}" class="btn btn-sm btn-outline-secondary">

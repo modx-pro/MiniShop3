@@ -31,28 +31,30 @@ foreach ($files as $file) {
         $fail("не читается {$file}");
     }
 
-    if (preg_match_all('/value="\{\$[^}"]+\}"/', $content, $matches)) {
+    // Любой атрибутный вывод переменной (включая префиксы вида payment_{$id})
+    // обязан проходить через | e, а не через произвольный модификатор.
+    if (preg_match_all('/(value|href|src|srcset|alt|title|placeholder|style|data-[a-z-]+)="[^"]*\{\$[^"]*"/', $content, $matches)) {
         foreach ($matches[0] as $match) {
-            if (!str_contains($match, '|')) {
-                $fail("{$file}: неэкранированный value: {$match}");
+            if (!preg_match('/\|\s*e\b/', $match)) {
+                $fail("{$file}: неэкранированный атрибут: {$match}");
             }
         }
     }
 
-    if (preg_match_all('/>\{\$[^}"]+\}<\/textarea>/', $content, $matches)) {
+    if (preg_match_all('/>\{\$[^<]+\}<\/textarea>/', $content, $matches)) {
         foreach ($matches[0] as $match) {
-            if (!str_contains($match, '|')) {
+            if (!preg_match('/\|\s*e\b/', $match)) {
                 $fail("{$file}: неэкранированный textarea: {$match}");
             }
         }
     }
 }
 
-// data-address уходит в атрибут в одиночных кавычках: json_encode без
-// JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_QUOT (15) небезопасен.
+// data-address уходит в атрибут в одиночных кавычках: 15 =
+// JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT.
 $order = (string) file_get_contents($chunksDir . 'ms3_order.tpl');
 if (!str_contains($order, "data-address='{\$address | json_encode : 15}'")) {
-    $fail('ms3_order.tpl: data-address должен кодироваться с флагами JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_QUOT');
+    $fail('ms3_order.tpl: data-address должен кодироваться с HEX-флагами (15)');
 }
 
 fwrite(STDOUT, "OK CabinetChunksEscapingTest\n");

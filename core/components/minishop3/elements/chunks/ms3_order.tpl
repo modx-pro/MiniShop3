@@ -25,11 +25,11 @@
 
                 {foreach ['first_name','last_name','email','phone'] as $field}
                     <div class="mb-3">
-                        <label class="form-label" for="{$field}">
+                        <label class="form-label" for="{$field | e}">
                             {('ms3_frontend_' ~ $field) | lexicon} <span class="required-star">*</span>
                         </label>
-                        <input type="text" id="{$field}" placeholder="{('ms3_frontend_' ~ $field) | lexicon}"
-                            name="{$field}" value="{$form[$field] | e}"
+                        <input type="text" id="{$field | e}" placeholder="{('ms3_frontend_' ~ $field) | lexicon}"
+                            name="{$field | e}" value="{$form[$field] | e}"
                             class="form-control">
                         <div class="invalid-feedback"></div>
                     </div>
@@ -59,9 +59,9 @@
                     {foreach $payments as $payment}
                         <div class="form-check payment-option">
                             <input class="form-check-input" type="radio" name="payment_id"
-                                   id="payment_{$payment.id}" value="{$payment.id | e}"
+                                   id="payment_{$payment.id | e}" value="{$payment.id | e}"
                                    {if $order.payment_id == $payment.id}checked{/if}>
-                            <label class="form-check-label w-100" for="payment_{$payment.id}">
+                            <label class="form-check-label w-100" for="payment_{$payment.id | e}">
                                 <div class="d-flex align-items-center">
                                     {if $payment.logo?}
                                         <img src="{$payment.logo | e}" alt="{$payment.name | lexicon | e}" title="{$payment.name | lexicon | e}" class="payment-logo me-3"/>
@@ -96,9 +96,9 @@
                     {foreach $deliveries as $delivery}
                         <div class="form-check delivery-option">
                             <input class="form-check-input" type="radio" name="delivery_id"
-                                   id="delivery_{$delivery.id}" value="{$delivery.id | e}"
+                                   id="delivery_{$delivery.id | e}" value="{$delivery.id | e}"
                                    {if $order.delivery_id == $delivery.id}checked{/if}>
-                            <label class="form-check-label w-100" for="delivery_{$delivery.id}">
+                            <label class="form-check-label w-100" for="delivery_{$delivery.id | e}">
                                 <div class="d-flex align-items-center">
                                     {if $delivery.logo?}
                                         <img src="{$delivery.logo | e}" alt="{$delivery.name | lexicon | e}" title="{$delivery.name | lexicon | e}" class="delivery-logo me-3"/>
@@ -135,6 +135,7 @@
                     <select name="saved_address_id" id="saved_address_id" class="form-select">
                         <option value="">{'ms3_frontend_address_new' | lexicon}</option>
                         {foreach $addresses as $address}
+                        {* 15 = JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT: апостроф и кавычки не рвут атрибут *}
                         <option value="{$address.id | e}" data-address='{$address | json_encode : 15}'>
                             {if $address.name}{$address.name | e}{else}{$address.city | e}, {$address.street | e}, д. {$address.building | e}{/if}
                         </option>

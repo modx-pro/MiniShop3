@@ -4,11 +4,11 @@
         {foreach ['first_name','last_name','email', 'phone'] as $field}
             <div class="col-12 col-md-6">
                 <div class="form-group row input-parent">
-                    <label class="col-12 col-form-label" for="{$field}">
+                    <label class="col-12 col-form-label" for="{$field | e}">
                         {('ms3_frontend_' ~ $field) | lexicon} <span class="required-star">*</span>
                     </label>
                     <div class="col-md-12">
-                        <input type="text" id="{$field}" placeholder="{('ms3_frontend_' ~ $field) | lexicon}" name="{$field}" value="{$form[$field] | e}" class="form-control{($field in list $errors) ? ' error' : ''}"{if $field in list $errors} data-ms3-error{/if}>
+                        <input type="text" id="{$field | e}" placeholder="{('ms3_frontend_' ~ $field) | lexicon}" name="{$field | e}" value="{$form[$field] | e}" class="form-control{($field in list $errors) ? ' error' : ''}"{if $field in list $errors} data-ms3-error{/if}>
                     </div>
                 </div>
 
