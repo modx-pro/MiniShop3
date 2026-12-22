@@ -10,6 +10,9 @@ use MiniShop3\Model\msProductData;
 use MiniShop3\Model\msProductFile;
 use MiniShop3\Model\msProductOption;
 use MiniShop3\Model\msVendor;
+use MiniShop3\Services\Delivery\DeliveryPublicFields;
+use MiniShop3\Services\Order\ManagerOrderPresenter;
+use MiniShop3\Services\Order\OrderViewAccess;
 use MiniShop3\Utils\ProductThumbnailJoin;
 use ModxPro\PdoTools\Fetch;
 
@@ -71,12 +74,16 @@ if (!empty($token)) {
 
 $isUuidAccess = is_string($orderIdentifier) && strlen($orderIdentifier) === 36;
 
-$canView = (
-        !empty($_SESSION['ms3']['orders']) && in_array($id, $_SESSION['ms3']['orders']))
-    || $msOrder->get('user_id') == $modx->user->id
-    || !empty($customerId) && $msOrder->get('customer_id') == $customerId
-    || $modx->user->hasSessionContext('mgr')
-    || $isUuidAccess;
+$canView = OrderViewAccess::canView(
+    orderId: (int) $id,
+    sessionOrderIds: (array) ($_SESSION['ms3']['orders'] ?? []),
+    orderUserId: (int) $msOrder->get('user_id'),
+    currentUserId: (int) $modx->user->get('id'),
+    orderCustomerId: (int) $msOrder->get('customer_id'),
+    customerId: (int) $customerId,
+    isManager: $modx->user->hasSessionContext('mgr'),
+    isUuidAccess: $isUuidAccess
+);
 
 if (!$canView) {
     $modx->log(modX::LOG_LEVEL_WARN, "[msGetOrder] Access denied for order {$id}");
@@ -250,8 +257,13 @@ foreach ($rows as $product) {
 
 try {
     $payment = $msOrder->getOne('Payment');
+    // token - секрет для web-действий по заказу, в чанк он попадать не должен.
+    $orderArray = $msOrder->toArray();
+    foreach (ManagerOrderPresenter::HIDDEN_ORDER_FIELDS as $hiddenField) {
+        unset($orderArray[$hiddenField]);
+    }
     $pls = array_merge($scriptProperties, [
-        'order' => $msOrder->toArray(),
+        'order' => $orderArray,
         'products' => $products,
     //    'user' => ($tmp = $msOrder->getOne('User'))
     //        ? array_merge($tmp->getOne('Profile')->toArray(), $tmp->toArray())
@@ -259,9 +271,7 @@ try {
         'address' => ($tmp = $msOrder->getOne('Address'))
             ? $tmp->toArray()
             : [],
-        'delivery' => ($tmp = $msOrder->getOne('Delivery'))
-            ? $tmp->toArray()
-            : [],
+        'delivery' => DeliveryPublicFields::fromEntityOrEmpty($msOrder->getOne('Delivery')),
         'payment' => PaymentPublicFields::fromEntityOrEmpty($payment),
         'shipments' => $ms3->shipmentPublicForOrder((int) $id),
         'total' => [

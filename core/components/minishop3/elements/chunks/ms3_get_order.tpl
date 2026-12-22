@@ -6,9 +6,9 @@
                 <svg class="me-2" width="20" height="20" fill="currentColor">
                     <use xlink:href="#icon-box"/>
                 </svg>
-                Заказ №{$order.num}
+                Заказ №{$order.num | e}
             </h5>
-            <span class="badge bg-light text-dark">{$order.status_name ?: 'Новый'}</span>
+            <span class="badge bg-light text-dark">{($order.status_name ?: 'Новый') | e}</span>
         </div>
     </div>
     <div class="card-body">
@@ -36,30 +36,30 @@
                                 <div class="d-flex align-items-center gap-3">
                                     <div class="flex-shrink-0 ms3-order-product-thumb-wrapper">
                                         {if $product.thumb?}
-                                            <img src="{$product.thumb}" alt="{$product.pagetitle}"
+                                            <img src="{$product.thumb | e}" alt="{$product.pagetitle | e}"
                                                  class="img-thumbnail ms3-order-product-thumb"/>
                                         {else}
                                             <img src="{'assets_url' | option}components/minishop3/img/web/ms3_small.png"
                                                  srcset="{'assets_url' | option}components/minishop3/img/web/ms3_small@2x.png 2x"
-                                                 alt="{$product.pagetitle}" class="img-thumbnail ms3-order-product-thumb"/>
+                                                 alt="{$product.pagetitle | e}" class="img-thumbnail ms3-order-product-thumb"/>
                                         {/if}
                                     </div>
                                     <div class="flex-grow-1">
                                         {if $product.id?}
                                             <a href="{$product.id | url}" class="text-decoration-none fw-semibold">
-                                                {$product.pagetitle}
+                                                {$product.pagetitle | e}
                                             </a>
                                         {else}
-                                            <span class="fw-semibold">{$product.name}</span>
+                                            <span class="fw-semibold">{$product.name | e}</span>
                                         {/if}
                                         {if $product.options?}
                                             <div class="small text-muted mt-1">
-                                                {$product.options | join : '; '}
+                                                {$product.options | join : '; ' | e}
                                             </div>
                                         {/if}
                                         {if $product.article?}
                                             <div class="small text-muted">
-                                                Артикул: {$product.article}
+                                                Артикул: {$product.article | e}
                                             </div>
                                         {/if}
                                     </div>
@@ -119,9 +119,9 @@
                         </svg>
                         Способ доставки
                     </h6>
-                    <p class="mb-1 fw-semibold">{$delivery.name | lexicon}</p>
+                    <p class="mb-1 fw-semibold">{$delivery.name | lexicon | e}</p>
                     {if $delivery.description?}
-                        <p class="small text-muted mb-0">{$delivery.description}</p>
+                        <p class="small text-muted mb-0">{$delivery.description | e}</p>
                     {/if}
                 </div>
             </div>
@@ -139,12 +139,12 @@
                         </svg>
                         Способ оплаты
                     </h6>
-                    <p class="mb-1 fw-semibold">{$payment.name | lexicon}</p>
+                    <p class="mb-1 fw-semibold">{$payment.name | lexicon | e}</p>
                     {if $payment.description?}
-                        <p class="small text-muted mb-0">{$payment.description}</p>
+                        <p class="small text-muted mb-0">{$payment.description | e}</p>
                     {/if}
                     {if $payment_link?}
-                        <a href="{$payment_link}" class="btn btn-success btn-sm mt-3">
+                        <a href="{$payment_link | e}" class="btn btn-success btn-sm mt-3">
                             Оплатить заказ
                         </a>
                     {/if}
@@ -168,39 +168,39 @@
                 {if $address.receiver?}
                     <div class="col-md-6">
                         <div class="small text-muted">Получатель</div>
-                        <div class="fw-semibold">{$address.receiver}</div>
+                        <div class="fw-semibold">{$address.receiver | e}</div>
                     </div>
                 {/if}
                 {if $address.phone?}
                     <div class="col-md-6">
                         <div class="small text-muted">Телефон</div>
-                        <div class="fw-semibold">{$address.phone}</div>
+                        <div class="fw-semibold">{$address.phone | e}</div>
                     </div>
                 {/if}
                 {if $address.email?}
                     <div class="col-md-6">
                         <div class="small text-muted">Email</div>
-                        <div class="fw-semibold">{$address.email}</div>
+                        <div class="fw-semibold">{$address.email | e}</div>
                     </div>
                 {/if}
                 {if $address.street?}
                     <div class="col-12">
                         <div class="small text-muted">Адрес доставки</div>
                         <div class="fw-semibold">
-                            {if $address.index?}{$address.index}, {/if}
-                            {if $address.country?}{$address.country}, {/if}
-                            {if $address.region?}{$address.region}, {/if}
-                            {if $address.city?}{$address.city}, {/if}
-                            {$address.street}
-                            {if $address.building?}, д. {$address.building}{/if}
-                            {if $address.room?}, кв. {$address.room}{/if}
+                            {if $address.index?}{$address.index | e}, {/if}
+                            {if $address.country?}{$address.country | e}, {/if}
+                            {if $address.region?}{$address.region | e}, {/if}
+                            {if $address.city?}{$address.city | e}, {/if}
+                            {$address.street | e}
+                            {if $address.building?}, д. {$address.building | e}{/if}
+                            {if $address.room?}, кв. {$address.room | e}{/if}
                         </div>
                     </div>
                 {/if}
                 {if $order.comment?}
                     <div class="col-12">
                         <div class="small text-muted">Комментарий к заказу</div>
-                        <div class="fw-semibold">{$order.comment}</div>
+                        <div class="fw-semibold">{$order.comment | e}</div>
                     </div>
                 {/if}
             </div>
