@@ -20,4 +20,19 @@ class SessionHelper
 
         session_start();
     }
+
+    /**
+     * Сменить идентификатор сессии при смене личности.
+     *
+     * Иначе зафиксированный PHPSESSID продолжает жить после того, как в
+     * сессию попал токен покупателя, и атакующий читает её без cookie.
+     */
+    public static function regenerateId(): bool
+    {
+        if (session_status() !== PHP_SESSION_ACTIVE || headers_sent()) {
+            return false;
+        }
+
+        return session_regenerate_id(true);
+    }
 }

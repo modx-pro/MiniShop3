@@ -280,7 +280,12 @@ class TokenService
      */
     public function syncSessionFromToken(msCustomerToken $tokenObj): void
     {
-        $this->renewTokenIfExpired($tokenObj);
+        if ($tokenObj->isExpired()) {
+            $tokenObj->remove();
+
+            return;
+        }
+
         $this->applyTokenToSession($tokenObj);
 
         $cookieToken = (string)$tokenObj->get('token');
@@ -778,7 +783,11 @@ class TokenService
 
         $tokenObj->setPlainToken($cookieToken);
 
-        if ($tokenObj->isExpired() && !$this->renewTokenIfExpired($tokenObj)) {
+        // Expired token is discarded, not renewed: иначе украденная cookie
+        // остаётся валидной бесконечно на страницах кабинета.
+        if ($tokenObj->isExpired()) {
+            $tokenObj->remove();
+
             return;
         }
 
@@ -822,7 +831,9 @@ class TokenService
             return false;
         }
 
-        if ($tokenObj->isExpired() && !$this->renewTokenIfExpired($tokenObj)) {
+        if ($tokenObj->isExpired()) {
+            $tokenObj->remove();
+
             return false;
         }
 
@@ -856,28 +867,6 @@ class TokenService
     /**
      * @return bool false when the row is expired and TTL could not be persisted
      */
-    private function renewTokenIfExpired(msCustomerToken $tokenObj): bool
-    {
-        if (!$tokenObj->isExpired()) {
-            return true;
-        }
-
-        $ttl = (int)$this->modx->getOption('ms3_customer_token_ttl', null, 86400);
-        $previousExpires = $tokenObj->get('expires_at');
-        $tokenObj->set('expires_at', date('Y-m-d H:i:s', time() + $ttl));
-
-        if (!$tokenObj->save()) {
-            $tokenObj->set('expires_at', $previousExpires);
-            $this->modx->log(
-                modX::LOG_LEVEL_ERROR,
-                '[TokenService] Failed to renew expired token TTL in database'
-            );
-            return false;
-        }
-
-        return true;
-    }
-
     /**
      * Write token row into $_SESSION. Guest tokens clear authenticated customer_id.
      */
@@ -889,11 +878,27 @@ class TokenService
             $_SESSION['ms3'] = [];
         }
 
+        $previousCustomerId = (int)($_SESSION['ms3']['customer_id'] ?? 0);
+        $tokenCustomerId = (int)$tokenObj->get('customer_id');
+
+        // Гость -> покупатель (или другой покупатель): старый PHPSESSID
+        // мог быть зафиксирован атакующим.
+        if (self::sessionIdentityChanged($previousCustomerId, $tokenCustomerId)) {
+            SessionHelper::regenerateId();
+        }
+
         $_SESSION['ms3']['customer_token'] = (string)$tokenObj->get('token');
         $_SESSION['ms3']['customer_token_expires'] = strtotime($tokenObj->get('expires_at'));
 
-        $tokenCustomerId = (int)$tokenObj->get('customer_id');
         $_SESSION['ms3']['customer_id'] = self::sessionCustomerIdFromTokenRow($tokenCustomerId);
+    }
+
+    /**
+     * Меняется ли личность в сессии при применении токена.
+     */
+    public static function sessionIdentityChanged(int $previousCustomerId, int $tokenCustomerId): bool
+    {
+        return $previousCustomerId !== self::sessionCustomerIdFromTokenRow($tokenCustomerId);
     }
 
     /**
