@@ -51,6 +51,131 @@ class OrderUI {
         this.initRegularInput(input)
       }
     })
+
+    this.preselectDefaults(form).catch(error => {
+      console.error('[OrderUI] Preselect failed:', error)
+    })
+  }
+
+  /**
+   * Preselect delivery/payment for a fresh draft.
+   *
+   * Server renders no radio as checked while draft has delivery_id/payment_id = 0,
+   * so the order costs stay zero until the user clicks something. The choice is
+   * written by one order/set request and applied to the UI only on success.
+   *
+   * @param {HTMLFormElement} form - Order form
+   */
+  async preselectDefaults (form) {
+    const deliveryInputs = [...form.querySelectorAll('input[name="delivery_id"]')]
+    if (!deliveryInputs.length) return
+
+    const selectedDelivery = this.checkedInput(form, 'delivery_id')
+    const delivery = selectedDelivery || deliveryInputs[0]
+    this.syncPaymentVisibility(form, delivery)
+
+    const fields = {}
+    if (!selectedDelivery) {
+      fields.delivery_id = delivery.value
+    }
+
+    let payment = this.checkedInput(form, 'payment_id')
+    if (!payment) {
+      payment = this.firstAllowedPayment(form)
+      if (payment) fields.payment_id = payment.value
+    }
+
+    if (!Object.keys(fields).length) return
+    if (!await this.saveDraftFields(fields)) return
+
+    // Пока шёл запрос, пользователь мог выбрать другое - не перетираем.
+    if (fields.delivery_id !== undefined && !this.checkedInput(form, 'delivery_id')) {
+      delivery.checked = true
+    }
+    if (fields.payment_id !== undefined && payment && !this.checkedInput(form, 'payment_id')) {
+      payment.checked = true
+    }
+
+    await this.updateOrderCosts()
+  }
+
+  /**
+   * Show only payments linked to the delivery and clear an incompatible choice.
+   *
+   * The server requires an explicit msDeliveryMember link, so a delivery
+   * without payments leaves no payment available.
+   *
+   * @param {HTMLFormElement} form - Order form
+   * @param {HTMLInputElement|null} deliveryInput - Selected delivery
+   */
+  syncPaymentVisibility (form, deliveryInput) {
+    const allowed = this.allowedPaymentIds(deliveryInput)
+
+    form.querySelectorAll('input[name="payment_id"]').forEach(input => {
+      const option = input.closest('.payment-option') || input.parentElement
+      const isAllowed = allowed.includes(parseInt(input.value, 10))
+
+      if (option) {
+        option.classList.toggle('d-none', !isAllowed)
+      }
+      input.disabled = !isAllowed
+
+      if (!isAllowed) {
+        input.checked = false
+      }
+    })
+  }
+
+  /**
+   * Payment ids linked to the delivery.
+   *
+   * @param {HTMLInputElement|null} deliveryInput
+   * @returns {Array<number>}
+   */
+  allowedPaymentIds (deliveryInput) {
+    if (!deliveryInput) return []
+
+    return (deliveryInput.dataset.payments || '')
+      .split(',')
+      .map(value => parseInt(value, 10))
+      .filter(value => Number.isInteger(value))
+  }
+
+  /**
+   * First payment that is not disabled.
+   *
+   * @param {HTMLFormElement} form
+   * @returns {HTMLInputElement|null}
+   */
+  firstAllowedPayment (form) {
+    return [...form.querySelectorAll('input[name="payment_id"]')].find(input => !input.disabled) || null
+  }
+
+  /**
+   * Checked radio of the field.
+   *
+   * @param {HTMLFormElement} form
+   * @param {string} name - Field name
+   * @returns {HTMLInputElement|null}
+   */
+  checkedInput (form, name) {
+    return form.querySelector(`input[name="${name}"]:checked`)
+  }
+
+  /**
+   * Silent draft write for automatic preselection (no toasts, no hooks).
+   *
+   * @param {Object<string, string|number>} fields - Field map
+   * @returns {Promise<boolean>} true when the draft was saved
+   */
+  async saveDraftFields (fields) {
+    try {
+      const response = await this.order.set(fields)
+      return Boolean(response && response.success)
+    } catch (error) {
+      console.error('[OrderUI] Preselect failed:', error)
+      return false
+    }
   }
 
   /**
@@ -79,6 +204,18 @@ class OrderUI {
 
         if (input.type !== 'checkbox' && response.data && response.data[input.name] !== undefined) {
           input.value = response.data[input.name]
+        }
+
+        // Delivery defines which payments remain available.
+        if (input.name === 'delivery_id') {
+          this.syncPaymentVisibility(input.form, input)
+          if (!this.checkedInput(input.form, 'payment_id')) {
+            const payment = this.firstAllowedPayment(input.form)
+            if (payment && await this.saveDraftFields({ payment_id: payment.value })) {
+              payment.checked = true
+              await this.updateOrderCosts()
+            }
+          }
         }
       } else {
         parent.classList.add('was-validated')

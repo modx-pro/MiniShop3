@@ -97,6 +97,7 @@
                         <div class="form-check delivery-option">
                             <input class="form-check-input" type="radio" name="delivery_id"
                                    id="delivery_{$delivery.id}" value="{$delivery.id}"
+                                   data-payments="{$delivery.payments | join : ','}"
                                    {if $order.delivery_id == $delivery.id}checked{/if}>
                             <label class="form-check-label w-100" for="delivery_{$delivery.id}">
                                 <div class="d-flex align-items-center">
