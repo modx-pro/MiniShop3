@@ -10,6 +10,9 @@ class Update extends UpdateProcessor
 {
     use GuardsProductDocumentTrait;
 
+    /** Поля, которые разрешено менять из запроса; остальное — mass assignment. */
+    private const EDITABLE_PROPERTIES = ['id', 'file', 'name', 'description'];
+
     public $classKey = msProductFile::class;
     public $languageTopics = ['core:default', 'minishop3:default'];
     public $permission = 'msproductfile_save';
@@ -51,7 +54,7 @@ class Update extends UpdateProcessor
         // Менять из запроса можно только метаданные; product_id/path/url и
         // прочие служебные поля читаются из БД.
         foreach (array_keys($this->getProperties()) as $property) {
-            if (!in_array($property, ['id', 'file', 'name', 'description'], true)) {
+            if (!in_array($property, self::EDITABLE_PROPERTIES, true)) {
                 $this->unsetProperty($property);
             }
         }

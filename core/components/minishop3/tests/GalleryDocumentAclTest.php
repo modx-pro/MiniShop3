@@ -190,6 +190,10 @@ if (
 
 $update = $read('Update');
 
+if (!str_contains($update, 'EDITABLE_PROPERTIES')) {
+    $fail('Gallery/Update must keep the editable allowlist in one constant (#922)');
+}
+
 if (!str_contains($update, "['id', 'file', 'name', 'description']")) {
     $fail('Gallery/Update must allowlist editable properties (#922)');
 }
