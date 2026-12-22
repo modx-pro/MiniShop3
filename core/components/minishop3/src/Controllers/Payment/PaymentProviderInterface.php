@@ -60,6 +60,7 @@ interface PaymentProviderInterface
      *
      * @param msOrder $order Order to hash
      * @return string Order hash
+     * @throws \RuntimeException when ms3_payment_secret is not configured
      */
     public function getOrderHash(msOrder $order): string;
 }

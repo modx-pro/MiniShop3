@@ -474,7 +474,7 @@ return [
     ],
     'ms3_payment_secret' => [
         'value' => '',
-        'xtype' => 'textfield',
+        'xtype' => 'text-password',
         'area' => 'ms3_security',
     ],
     'ms3_payment_on_failed_status' => [

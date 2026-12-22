@@ -5,6 +5,8 @@ use ModxPro\PdoTools\Fetch;
 use MiniShop3\Model\msDelivery;
 use MiniShop3\Model\msPayment;
 use MiniShop3\Model\msDeliveryMember;
+use MiniShop3\Services\Delivery\DeliveryPublicFields;
+use MiniShop3\Services\Payment\PaymentPublicFields;
 
 /** @var modX $modx */
 /** @var array $scriptProperties */
@@ -33,10 +35,10 @@ $pdoFetch->addTime('pdoTools loaded.');
 
 $tpl = $modx->getOption('tpl', $scriptProperties, 'tpl.msOrder');
 $return = $modx->getOption('return', $scriptProperties, 'tpl');
-$includeDeliveryFields = $modx->getOption('includeDeliveryFields', $scriptProperties, 'id');
+$includeDeliveryFields = $modx->getOption('includeDeliveryFields', $scriptProperties, implode(',', DeliveryPublicFields::FIELDS));
 $includeDeliveryKeys = array_map('trim', explode(',', $includeDeliveryFields));
 $includeDeliveryKeys = array_unique(array_merge($includeDeliveryKeys, ['id']));
-$includePaymentFields = $modx->getOption('includePaymentFields', $scriptProperties, '*');
+$includePaymentFields = $modx->getOption('includePaymentFields', $scriptProperties, implode(',', PaymentPublicFields::FIELDS));
 $includePaymentKeys = array_map('trim', explode(',', $includePaymentFields));
 $includePaymentKeys = array_unique(array_merge($includePaymentKeys, ['id']));
 $includeCustomerAddresses = $modx->getOption('includeCustomerAddresses', $scriptProperties, true);
@@ -89,28 +91,41 @@ $leftJoin = [
     ],
 ];
 
-// Select columns
-$select = [];
-
+// Select columns: integration secrets (properties, class, validation_rules)
+// никогда не попадают в контекст публичного шаблона (#889).
+// В getSelectColumns 4-й аргумент - список include, а exclude включается
+// только 5-м аргументом.
 if ($includeDeliveryKeys[0] === '*') {
-    $select['msDelivery'] = $modx->getSelectColumns(msDelivery::class, '`msDelivery`', 'delivery_');
+    $select['msDelivery'] = $modx->getSelectColumns(
+        msDelivery::class,
+        '`msDelivery`',
+        'delivery_',
+        DeliveryPublicFields::SECRET_FIELDS,
+        true
+    );
 } else {
     $select['msDelivery'] = $modx->getSelectColumns(
         msDelivery::class,
         '`msDelivery`',
         'delivery_',
-        $includeDeliveryKeys
+        DeliveryPublicFields::selectableColumns($includeDeliveryKeys)
     );
 }
 
 if ($includePaymentKeys[0] === '*') {
-    $select['msPayment'] = $modx->getSelectColumns(msPayment::class, '`msPayment`', 'payment_');
+    $select['msPayment'] = $modx->getSelectColumns(
+        msPayment::class,
+        '`msPayment`',
+        'payment_',
+        PaymentPublicFields::SECRET_FIELDS,
+        true
+    );
 } else {
     $select['msPayment'] = $modx->getSelectColumns(
         msPayment::class,
         '`msPayment`',
         'payment_',
-        $includePaymentKeys
+        PaymentPublicFields::selectableColumns($includePaymentKeys)
     );
 }
 
