@@ -131,6 +131,24 @@
                     </div>
                 </div>
 
+                {* Текущий пароль: нужен при смене email *}
+                <div class="mb-3">
+                    <label for="password" class="form-label">
+                        {'ms3_customer_current_password' | lexicon}
+                    </label>
+                    <input type="password"
+                           class="form-control {if $errors.password?}is-invalid{/if}"
+                           id="password"
+                           name="password"
+                           autocomplete="current-password">
+                    {if $errors.password?}
+                    <div class="invalid-feedback d-block">{$errors.password}</div>
+                    {/if}
+                    <div class="form-text">
+                        {'ms3_customer_current_password_help' | lexicon}
+                    </div>
+                </div>
+
                 {* Кнопка сохранения *}
                 <div class="d-flex justify-content-end gap-2 mt-4">
                     <button type="submit" class="btn btn-primary ms3_link">

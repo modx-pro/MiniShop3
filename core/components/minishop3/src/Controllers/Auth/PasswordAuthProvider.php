@@ -178,4 +178,25 @@ class PasswordAuthProvider implements AuthProviderInterface
     {
         return password_hash($password, PASSWORD_BCRYPT);
     }
+
+    /**
+     * Проверить пароль по сохранённому хэшу.
+     *
+     * Общая точка для Web API и процессоров менеджера, чтобы политика
+     * (пустой пароль/пустой хэш = отказ) не разъезжалась.
+     */
+    public static function verifyPassword(string $password, string $hash): bool
+    {
+        return $hash !== '' && $password !== '' && password_verify($password, $hash);
+    }
+
+    /**
+     * Можно ли менять пароль покупателя из менеджера.
+     *
+     * msorder_save недостаточно: иначе редактор заказов уводит любой аккаунт.
+     */
+    public static function canManageCustomerPassword(modX $modx): bool
+    {
+        return $modx->hasPermission('mssetting_save');
+    }
 }

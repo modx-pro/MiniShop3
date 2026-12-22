@@ -208,10 +208,20 @@ class CustomersController
             }
         }
 
+        $passwordChanged = false;
         if (isset($data['password'])) {
             $password = trim((string)$data['password']);
             if ($password !== '') {
+                // Смена пароля покупателя - не операция над заказом: одного
+                // msorder_save мало, иначе редактор заказов уводит любой аккаунт.
+                if (!PasswordAuthProvider::canManageCustomerPassword($this->modx)) {
+                    return Response::error(
+                        'Permission denied to change customer password',
+                        HttpStatus::FORBIDDEN
+                    )->getData();
+                }
                 $customer->set('password', PasswordAuthProvider::hashPassword($password));
+                $passwordChanged = true;
             }
         }
 
@@ -219,7 +229,7 @@ class CustomersController
             return Response::error('Failed to save customer', HttpStatus::INTERNAL_SERVER_ERROR)->getData();
         }
 
-        if (CustomerAccess::isAccessDenied($customer)) {
+        if ($passwordChanged || CustomerAccess::isAccessDenied($customer)) {
             /** @var AuthManager $authManager */
             $authManager = $this->modx->services->get('ms3_auth_manager');
             $authManager->revokeTokens($customer);
