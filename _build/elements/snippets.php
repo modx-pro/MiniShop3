@@ -302,11 +302,11 @@ return [
             ],
             'includeDeliveryFields' => [
                 'type' => 'textfield',
-                'value' => '*',
+                'value' => 'id,name,description,price,logo',
             ],
             'includePaymentFields' => [
                 'type' => 'textfield',
-                'value' => '*',
+                'value' => 'id,name,description,price,logo',
             ],
             'includeCustomerAddresses' => [
                 'type' => 'combo-boolean',
