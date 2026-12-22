@@ -146,7 +146,11 @@ final class RemoteImageFetcher
         curl_setopt_array($curl, [
             CURLOPT_URL => $url,
             // Закрепляем проверенный адрес: имя больше не переразрешается.
-            CURLOPT_RESOLVE => ["{$host}:{$port}:{$ip}"],
+            CURLOPT_RESOLVE => [self::resolveEntry($host, $port, $ip)],
+            // Окружение http_proxy/https_proxy обошло бы закрепление:
+            // разрешение выполнял бы прокси, а не проверенный адрес.
+            CURLOPT_PROXY => '',
+            CURLOPT_NOPROXY => '*',
             CURLOPT_FOLLOWLOCATION => false,
             CURLOPT_CONNECTTIMEOUT => self::CONNECT_TIMEOUT,
             CURLOPT_TIMEOUT => self::TOTAL_TIMEOUT,
@@ -203,6 +207,19 @@ final class RemoteImageFetcher
         }
 
         return ['ok' => true, 'redirect' => null, 'contentType' => $contentType];
+    }
+
+    /**
+     * Запись для CURLOPT_RESOLVE.
+     *
+     * libcurl ждёт IPv6-адрес в квадратных скобках: иначе запись
+     * игнорируется и имя разрешается заново (DNS rebinding).
+     */
+    public static function resolveEntry(string $host, int $port, string $ip): string
+    {
+        $address = str_contains($ip, ':') ? '[' . $ip . ']' : $ip;
+
+        return "{$host}:{$port}:{$address}";
     }
 
     /**

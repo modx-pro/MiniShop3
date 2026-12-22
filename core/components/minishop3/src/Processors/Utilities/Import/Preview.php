@@ -51,8 +51,9 @@ class Preview extends Processor
                 return $this->failure($this->modx->lexicon('ms3_utilities_import_file_nf', ['path' => $fullPath]));
             }
 
-            // Path traversal protection
-            if (!str_starts_with($realPath, $realBasePath)) {
+            // Path traversal protection: сравнение с разделителем, иначе
+            // соседний каталог с общим префиксом считается «внутри» (#924).
+            if ($realBasePath === false || !\MiniShop3\Utils\PathBoundary::isInside($realPath, $realBasePath)) {
                 return $this->failure($this->modx->lexicon('ms3_utilities_import_file_outside'));
             }
 
