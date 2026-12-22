@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MiniShop3\Services\Product\Import;
 
 use MiniShop3\MiniShop3;
+use MiniShop3\Model\msProduct;
+use MiniShop3\Model\msProductData;
 use MODX\Revolution\modX;
 
 final class ImportCsvRunValidator
@@ -29,6 +31,18 @@ final class ImportCsvRunValidator
 
         if (empty($ctx->params['key'])) {
             $error = $this->modx->lexicon('ms3_utilities_import_key_ns');
+            $this->modx->log(modX::LOG_LEVEL_ERROR, $error);
+
+            return $this->ms3->utils->error($error);
+        }
+
+        // key попадает в where-условие xPDO, где ':' отделяет оператор SQL,
+        // поэтому до импорта принимаем только реальное поле модели.
+        $key = (string) $ctx->params['key'];
+        $resourceFields = $this->modx->getFields(msProduct::class);
+        $productFields = $this->modx->getFields(msProductData::class);
+        if (!isset($resourceFields[$key]) && !isset($productFields[$key])) {
+            $error = $this->modx->lexicon('ms3_utilities_import_key_invalid', ['key' => $key]);
             $this->modx->log(modX::LOG_LEVEL_ERROR, $error);
 
             return $this->ms3->utils->error($error);

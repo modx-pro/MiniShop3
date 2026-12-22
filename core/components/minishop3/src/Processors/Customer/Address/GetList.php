@@ -65,7 +65,8 @@ class GetList extends GetListProcessor
         $q = clone $c;
         $q->query['columns'] = ['SQL_CALC_FOUND_ROWS msCustomerAddress.id'];
         $sortClassKey = $this->getSortClassKey();
-        $sortAlias = $this->getProperty('sortAlias', 'msCustomerAddress');
+        // Alias фиксирован: см. Customer/GetList.
+        $sortAlias = 'msCustomerAddress';
         $sort = SortParamPolicy::pickColumn(
             $this->getProperty('sort'),
             array_keys($this->modx->getFields($sortClassKey)),

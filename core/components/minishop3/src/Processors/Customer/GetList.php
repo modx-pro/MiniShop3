@@ -78,7 +78,9 @@ class GetList extends GetListProcessor
         $q = clone $c;
         $q->query['columns'] = ['SQL_CALC_FOUND_ROWS msCustomer.id'];
         $sortClassKey = $this->getSortClassKey();
-        $sortAlias = $this->getProperty('sortAlias', 'msCustomer');
+        // Alias фиксирован: он должен совпадать с алиасом класса, а из запроса
+        // в ORDER BY не должно попадать ничего, кроме allowlist-колонки.
+        $sortAlias = 'msCustomer';
         $sort = SortParamPolicy::pickColumn(
             $this->getProperty('sort'),
             array_keys($this->modx->getFields($sortClassKey)),

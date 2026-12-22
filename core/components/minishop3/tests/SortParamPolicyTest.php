@@ -5,6 +5,9 @@
  * колонка берётся только из известного списка, направление — ASC/DESC
  * (GHSA-pwmr-rhfm-qxxv, GHSA-83w6-h68p-wc2v).
  *
+ * Ключ импорта (GHSA-c85q-6f34-3g4f) валидируется отдельно в
+ * ImportCsvRunValidator по полям модели.
+ *
  * Запуск: php tests/SortParamPolicyTest.php
  */
 
@@ -44,6 +47,8 @@ $assertSame(
     'error-based выражение -> default'
 );
 $assertSame('menuindex', SortParamPolicy::pickColumn('menuindex', $columns, 'id'), 'вторая известная колонка');
+$assertSame('id', SortParamPolicy::pickColumn(['id'], $columns, 'id'), 'массив вместо строки -> default');
+$assertSame('id', SortParamPolicy::pickColumn(123, $columns, 'id'), 'число вместо строки -> default');
 
 // --- direction -------------------------------------------------------------
 
@@ -53,5 +58,6 @@ $assertSame('ASC', SortParamPolicy::direction('ASC'), 'ASC');
 $assertSame('ASC', SortParamPolicy::direction(''), 'пустое -> ASC');
 $assertSame('ASC', SortParamPolicy::direction(null), 'null -> ASC');
 $assertSame('ASC', SortParamPolicy::direction('DESC; DROP TABLE x'), 'мусор -> ASC');
+$assertSame('ASC', SortParamPolicy::direction(['DESC']), 'массив -> ASC');
 
 fwrite(STDOUT, "OK SortParamPolicyTest\n");

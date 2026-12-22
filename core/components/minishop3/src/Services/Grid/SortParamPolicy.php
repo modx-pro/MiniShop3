@@ -18,24 +18,24 @@ final class SortParamPolicy
     }
 
     /**
-     * Колонка из запроса, только если она есть в известном списке.
+     * Колонка из запроса, только если это строка из известного списка.
      *
      * @param list<string> $availableColumns
      */
-    public static function pickColumn(?string $requested, array $availableColumns, string $default): string
+    public static function pickColumn(mixed $requested, array $availableColumns, string $default): string
     {
-        $requested = (string) $requested;
+        if (!is_string($requested) || $requested === '' || !in_array($requested, $availableColumns, true)) {
+            return $default;
+        }
 
-        return $requested !== '' && in_array($requested, $availableColumns, true)
-            ? $requested
-            : $default;
+        return $requested;
     }
 
     /**
      * Направление сортировки: только ASC или DESC.
      */
-    public static function direction(?string $direction): string
+    public static function direction(mixed $direction): string
     {
-        return strtoupper((string) $direction) === 'DESC' ? 'DESC' : 'ASC';
+        return is_string($direction) && strtoupper($direction) === 'DESC' ? 'DESC' : 'ASC';
     }
 }

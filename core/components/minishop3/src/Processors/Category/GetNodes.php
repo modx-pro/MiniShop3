@@ -47,6 +47,12 @@ class GetNodes extends ParentProcessor
             'hidemenu',
             'class_key',
             'context_key',
+            // tree_default_sort может указывать и на даты
+            'createdon',
+            'editedon',
+            'publishedon',
+            'pub_date',
+            'unpub_date',
         ];
         $this->itemClass = modResource::class;
         $c = $this->modx->newQuery($this->itemClass);

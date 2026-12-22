@@ -244,6 +244,7 @@ $_lang['ms3_utilities_import_file_nf'] = 'File at location <strong>[[+path]]</st
 $_lang['ms3_utilities_import_fields_ns'] = 'Parameter not filled <br><strong>Import fields</strong>.';
 $_lang['ms3_utilities_import_intro'] = 'Simple product catalog import. <br>When importing large volume of products your site may hang.<br>We recommend running in background mode, for this you need to check "Use scheduler" checkbox (requires installed <a href="https://modstore.pro/packages/utilities/scheduler" target="_blank">Scheduler</a> component)';
 $_lang['ms3_utilities_import_key_ns'] = 'Parameter not filled <br><strong>Unique field</strong>.';
+$_lang['ms3_utilities_import_key_invalid'] = 'Unique field <strong>{key}</strong> does not exist on the product.';
 $_lang['ms3_utilities_import_success'] = 'Import completed.<br>Total rows processed: <strong>[[+total]]</strong><br>Created: <strong>[[+created]]</strong><br>Updated: <strong>[[+updated]]</strong>';
 $_lang['ms3_utilities_import_label_delimiter'] = 'Column delimiter in file';
 $_lang['ms3_utilities_import_label_fields'] = 'Import fields';
