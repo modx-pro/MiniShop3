@@ -10,6 +10,7 @@
 $_lang['ms3_err_token'] = 'Не указан токен';
 $_lang['ms3_err_token_invalid'] = 'Токен не найден или недействителен';
 $_lang['ms3_err_token_expired'] = 'Срок действия токена истёк';
+$_lang['ms3_err_csrf'] = 'Запрос отклонён межсайтовой защитой';
 $_lang['ms3_customer_addresses'] = 'Адреса покупателя';
 $_lang['ms3_customer_key_empty'] = 'Отсутствует ключ запроса';
 $_lang['ms3_err_customer_nf'] = 'Профиль покупателя не найден';

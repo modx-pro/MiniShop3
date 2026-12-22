@@ -25,7 +25,7 @@ $modx->lexicon->load('minishop3:customer');
 $modx->lexicon->load('minishop3:default');
 $modx->lexicon->load('minishop3:cart'); // For order details template
 
-if (isset($_GET['action']) && $_GET['action'] === 'logout') {
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && ($_POST['action'] ?? '') === 'logout') {
     /** @var \MiniShop3\Services\Customer\AuthManager $authManager */
     $authManager = $modx->services->get('ms3_auth_manager');
     if (!$authManager->logoutCurrentCustomer()) {
