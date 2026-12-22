@@ -123,6 +123,8 @@ $_lang['setting_ms3_register_global_config'] = 'Регистрировать г�
 $_lang['setting_ms3_register_global_config_desc'] = 'Регистрирует в DOM json массив важных настроек для использования скриптами';
 $_lang['setting_ms3_frontend_assets'] = 'Перечень подключаемых CSS/JS файлов';
 $_lang['setting_ms3_frontend_assets_desc'] = 'CSS файлы будут подключены в head, JS файлы будут подключены в конце html, с атрибутом defer';
+$_lang['setting_ms3_frontend_assets_mode'] = 'Режим подключения фронтенд-ассетов';
+$_lang['setting_ms3_frontend_assets_mode_desc'] = 'always - подключать на всех страницах (по умолчанию); auto - только если страница использует MiniShop3 (вызов сниппета, ms3Config или ms3-разметка); never - не подключать автоматически.';
 
 
 $_lang['setting_ms3_order_format_num'] = 'Формат нумерации заказа';

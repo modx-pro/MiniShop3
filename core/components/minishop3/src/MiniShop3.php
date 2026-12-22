@@ -9,11 +9,13 @@ use MiniShop3\Controllers\Options\Options;
 use MiniShop3\Controllers\Order\Order;
 use MiniShop3\Controllers\Payment\PaymentProviderInterface;
 use MiniShop3\ServiceRegistry;
+use MiniShop3\Services\Frontend\FrontendAssetsPolicy;
 use MiniShop3\Services\Shipment\ShipmentLifecycleService;
 use MiniShop3\Utils\ExtraFields;
 use MiniShop3\Utils\Format;
 use MiniShop3\Utils\Services;
 use MiniShop3\Utils\Utils;
+use MODX\Revolution\modTemplate;
 use MODX\Revolution\modX;
 use ModxPro\PdoTools\CoreTools;
 use ModxPro\PdoTools\Fetch;
@@ -120,6 +122,10 @@ class MiniShop3
     public function registerFrontend($ctx = 'web')
     {
         if ($ctx !== 'mgr' && (!defined('MODX_API_MODE') || !MODX_API_MODE)) {
+            if (!$this->shouldRegisterFrontendAssets()) {
+                return;
+            }
+
             $this->modx->lexicon->load('minishop3:default');
 
             $config = $this->pdoFetch->makePlaceholders($this->config);
@@ -172,6 +178,41 @@ class MiniShop3
                 );
             }
         }
+    }
+
+    /**
+     * Подключать ли ассеты на текущей странице (ms3_frontend_assets_mode).
+     *
+     * В режиме auto смотрим содержимое ресурса и его шаблона: если
+     * MiniShop3 там не упоминается, его CSS/JS не нужны. Без ресурса
+     * (API/коннектор) решает только режим.
+     */
+    protected function shouldRegisterFrontendAssets(): bool
+    {
+        $mode = FrontendAssetsPolicy::normalizeMode(
+            $this->modx->getOption('ms3_frontend_assets_mode', null, FrontendAssetsPolicy::MODE_ALWAYS)
+        );
+
+        $resource = $this->modx->resource ?? null;
+        if (!is_object($resource) || !method_exists($resource, 'get')) {
+            return $mode === FrontendAssetsPolicy::MODE_ALWAYS;
+        }
+
+        $templateContent = '';
+        $templateId = (int) $resource->get('template');
+        if ($templateId > 0) {
+            /** @var modTemplate|null $template */
+            $template = $this->modx->getObject(modTemplate::class, $templateId);
+            if ($template) {
+                $templateContent = (string) $template->get('content');
+            }
+        }
+
+        return FrontendAssetsPolicy::shouldRegister(
+            $mode,
+            (string) $resource->get('content'),
+            $templateContent
+        );
     }
 
     /**
