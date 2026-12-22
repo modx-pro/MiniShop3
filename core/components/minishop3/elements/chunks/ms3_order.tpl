@@ -25,11 +25,11 @@
 
                 {foreach ['first_name','last_name','email','phone'] as $field}
                     <div class="mb-3">
-                        <label class="form-label" for="{$field}">
+                        <label class="form-label" for="{$field | e}">
                             {('ms3_frontend_' ~ $field) | lexicon} <span class="required-star">*</span>
                         </label>
-                        <input type="text" id="{$field}" placeholder="{('ms3_frontend_' ~ $field) | lexicon}"
-                            name="{$field}" value="{$form[$field]}"
+                        <input type="text" id="{$field | e}" placeholder="{('ms3_frontend_' ~ $field) | lexicon}"
+                            name="{$field | e}" value="{$form[$field] | e}"
                             class="form-control">
                         <div class="invalid-feedback"></div>
                     </div>
@@ -41,7 +41,7 @@
                     </label>
                     <textarea name="comment" id="comment" placeholder="{'ms3_frontend_comment' | lexicon}"
                         rows="3"
-                        class="form-control">{$form.comment}</textarea>
+                        class="form-control">{$form.comment | e}</textarea>
                     <div class="invalid-feedback"></div>
                 </div>
             </div>
@@ -59,17 +59,17 @@
                     {foreach $payments as $payment}
                         <div class="form-check payment-option">
                             <input class="form-check-input" type="radio" name="payment_id"
-                                   id="payment_{$payment.id}" value="{$payment.id}"
+                                   id="payment_{$payment.id | e}" value="{$payment.id | e}"
                                    {if $order.payment_id == $payment.id}checked{/if}>
-                            <label class="form-check-label w-100" for="payment_{$payment.id}">
+                            <label class="form-check-label w-100" for="payment_{$payment.id | e}">
                                 <div class="d-flex align-items-center">
                                     {if $payment.logo?}
-                                        <img src="{$payment.logo}" alt="{$payment.name | lexicon}" title="{$payment.name | lexicon}" class="payment-logo me-3"/>
+                                        <img src="{$payment.logo | e}" alt="{$payment.name | lexicon | e}" title="{$payment.name | lexicon | e}" class="payment-logo me-3"/>
                                     {/if}
                                     <div class="flex-grow-1">
-                                        <div class="payment-name fw-semibold">{$payment.name | lexicon}</div>
+                                        <div class="payment-name fw-semibold">{$payment.name | lexicon | e}</div>
                                         {if $payment.description?}
-                                            <div class="payment-desc small text-muted mt-1">{$payment.description}</div>
+                                            <div class="payment-desc small text-muted mt-1">{$payment.description | e}</div>
                                         {/if}
                                     </div>
                                 </div>
@@ -96,17 +96,17 @@
                     {foreach $deliveries as $delivery}
                         <div class="form-check delivery-option">
                             <input class="form-check-input" type="radio" name="delivery_id"
-                                   id="delivery_{$delivery.id}" value="{$delivery.id}"
+                                   id="delivery_{$delivery.id | e}" value="{$delivery.id | e}"
                                    {if $order.delivery_id == $delivery.id}checked{/if}>
-                            <label class="form-check-label w-100" for="delivery_{$delivery.id}">
+                            <label class="form-check-label w-100" for="delivery_{$delivery.id | e}">
                                 <div class="d-flex align-items-center">
                                     {if $delivery.logo?}
-                                        <img src="{$delivery.logo}" alt="{$delivery.name | lexicon}" title="{$delivery.name | lexicon}" class="delivery-logo me-3"/>
+                                        <img src="{$delivery.logo | e}" alt="{$delivery.name | lexicon | e}" title="{$delivery.name | lexicon | e}" class="delivery-logo me-3"/>
                                     {/if}
                                     <div class="flex-grow-1">
-                                        <div class="delivery-name fw-semibold">{$delivery.name | lexicon}</div>
+                                        <div class="delivery-name fw-semibold">{$delivery.name | lexicon | e}</div>
                                         {if $delivery.description?}
-                                            <div class="delivery-desc small text-muted mt-1">{$delivery.description}</div>
+                                            <div class="delivery-desc small text-muted mt-1">{$delivery.description | e}</div>
                                         {/if}
                                     </div>
                                 </div>
@@ -135,8 +135,9 @@
                     <select name="saved_address_id" id="saved_address_id" class="form-select">
                         <option value="">{'ms3_frontend_address_new' | lexicon}</option>
                         {foreach $addresses as $address}
-                        <option value="{$address.id}" data-address='{$address | json_encode}'>
-                            {$address.name ?: ($address.city ~ ', ' ~ $address.street ~ ', д. ' ~ $address.building)}
+                        {* 15 = JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT: апостроф и кавычки не рвут атрибут *}
+                        <option value="{$address.id | e}" data-address='{$address | json_encode : 15}'>
+                            {if $address.name}{$address.name | e}{else}{$address.city | e}, {$address.street | e}, д. {$address.building | e}{/if}
                         </option>
                         {/foreach}
                     </select>
@@ -150,7 +151,7 @@
                             {('ms3_frontend_index') | lexicon} <span class="required-star">*</span>
                         </label>
                         <input type="text" id="index" placeholder="{('ms3_frontend_index') | lexicon}"
-                            name="index" value="{$form.index}"
+                            name="index" value="{$form.index | e}"
                             class="form-control">
                         <div class="invalid-feedback"></div>
                     </div>
@@ -159,7 +160,7 @@
                             {('ms3_frontend_region') | lexicon} <span class="required-star">*</span>
                         </label>
                         <input type="text" id="region" placeholder="{('ms3_frontend_region') | lexicon}"
-                            name="region" value="{$form.region}"
+                            name="region" value="{$form.region | e}"
                             class="form-control">
                         <div class="invalid-feedback"></div>
                     </div>
@@ -170,7 +171,7 @@
                         {('ms3_frontend_city') | lexicon} <span class="required-star">*</span>
                     </label>
                     <input type="text" id="city" placeholder="{('ms3_frontend_city') | lexicon}"
-                        name="city" value="{$form.city}"
+                        name="city" value="{$form.city | e}"
                         class="form-control">
                     <div class="invalid-feedback"></div>
                 </div>
@@ -180,7 +181,7 @@
                         {('ms3_frontend_street') | lexicon} <span class="required-star">*</span>
                     </label>
                     <input type="text" id="street" placeholder="{('ms3_frontend_street') | lexicon}"
-                        name="street" value="{$form.street}"
+                        name="street" value="{$form.street | e}"
                         class="form-control">
                     <div class="invalid-feedback"></div>
                 </div>
@@ -191,7 +192,7 @@
                             {('ms3_frontend_building') | lexicon} <span class="required-star">*</span>
                         </label>
                         <input type="text" id="building" placeholder="{('ms3_frontend_building') | lexicon}"
-                            name="building" value="{$form.building}"
+                            name="building" value="{$form.building | e}"
                             class="form-control">
                         <div class="invalid-feedback"></div>
                     </div>
@@ -200,7 +201,7 @@
                             {('ms3_frontend_entrance') | lexicon}
                         </label>
                         <input type="text" id="entrance" placeholder="№"
-                            name="entrance" value="{$form.entrance}"
+                            name="entrance" value="{$form.entrance | e}"
                             class="form-control">
                         <div class="invalid-feedback"></div>
                     </div>
@@ -209,7 +210,7 @@
                             {('ms3_frontend_floor') | lexicon}
                         </label>
                         <input type="text" id="floor" placeholder="№"
-                            name="floor" value="{$form.floor}"
+                            name="floor" value="{$form.floor | e}"
                             class="form-control">
                         <div class="invalid-feedback"></div>
                     </div>
@@ -218,7 +219,7 @@
                             {('ms3_frontend_room') | lexicon}
                         </label>
                         <input type="text" id="room" placeholder="№"
-                            name="room" value="{$form.room}"
+                            name="room" value="{$form.room | e}"
                             class="form-control">
                         <div class="invalid-feedback"></div>
                     </div>
@@ -230,7 +231,7 @@
                     </label>
                     <textarea name="text_address" id="text_address" placeholder="{'ms3_frontend_text_address' | lexicon}"
                         rows="2"
-                        class="form-control">{$form.text_address}</textarea>
+                        class="form-control">{$form.text_address | e}</textarea>
                     <div class="invalid-feedback"></div>
                     <div class="form-text">Укажите дополнительную информацию для доставки</div>
                 </div>

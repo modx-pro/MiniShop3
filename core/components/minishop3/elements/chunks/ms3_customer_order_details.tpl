@@ -1,4 +1,4 @@
-<div class="ms3-customer-order-details" data-api-url="{$api_url|default:''}">
+<div class="ms3-customer-order-details" data-api-url="{$api_url|default:''|e}">
     {* Навигация назад *}
     <div class="mb-3">
         <a href="{'ms3_customer_orders_page_id' | option | url}" class="btn btn-sm btn-outline-secondary">
@@ -14,16 +14,16 @@
         <div class="card-header bg-primary text-white">
             <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
                 <h5 class="mb-0">
-                    {'ms3_customer_order_title' | lexicon} №{$order.num}
+                    {'ms3_customer_order_title' | lexicon} №{$order.num | e}
                 </h5>
                 <div class="d-flex align-items-center gap-2">
                     {if $order.can_cancel}
-                    <button type="button" class="btn btn-sm btn-light ms3-order-cancel" data-order-id="{$order.id}" data-confirm="{'ms3_customer_order_cancel_confirm' | lexicon}">
+                    <button type="button" class="btn btn-sm btn-light ms3-order-cancel" data-order-id="{$order.id | e}" data-confirm="{'ms3_customer_order_cancel_confirm' | lexicon}">
                         {'ms3_customer_order_cancel' | lexicon}
                     </button>
                     {/if}
-                    <span class="badge bg-light text-dark"{if $order.status_color} style="color: #{$order.status_color} !important;"{/if}>
-                        {$order.status_name}
+                    <span class="badge bg-light text-dark"{if $order.status_color} style="color: #{$order.status_color | e} !important;"{/if}>
+                        {$order.status_name | e}
                     </span>
                 </div>
             </div>
@@ -48,14 +48,14 @@
                         {foreach $products as $product}
                         <tr>
                             <td>
-                                <div class="fw-semibold">{$product.pagetitle}</div>
+                                <div class="fw-semibold">{$product.pagetitle | e}</div>
                                 {if $product.article}
-                                <div class="small text-muted">{'ms3_frontend_article' | lexicon}: {$product.article}</div>
+                                <div class="small text-muted">{'ms3_frontend_article' | lexicon}: {$product.article | e}</div>
                                 {/if}
                                 {if $product.options && count($product.options) > 0}
                                 <div class="small text-muted mt-1">
                                     {foreach $product.options as $option => $value}
-                                    {$option}: {$value}{if !$value@last}; {/if}
+                                    {$option | e}: {$value | e}{if !$value@last}; {/if}
                                     {/foreach}
                                 </div>
                                 {/if}
@@ -114,17 +114,17 @@
         </div>
         <div class="card-body">
             <p class="mb-0">
-                {if $address.index}{$address.index}, {/if}
-                {$address.city}{if $address.region}, {$address.region}{/if}{if $address.country}, {$address.country}{/if}
+                {if $address.index}{$address.index | e}, {/if}
+                {$address.city | e}{if $address.region}, {$address.region | e}{/if}{if $address.country}, {$address.country | e}{/if}
                 <br>
-                {$address.street}{if $address.building}, д. {$address.building}{/if}{if $address.entrance}, п. {$address.entrance}{/if}{if $address.floor}, эт. {$address.floor}{/if}{if $address.room}, кв. {$address.room}{/if}
+                {$address.street | e}{if $address.building}, д. {$address.building | e}{/if}{if $address.entrance}, п. {$address.entrance | e}{/if}{if $address.floor}, эт. {$address.floor | e}{/if}{if $address.room}, кв. {$address.room | e}{/if}
                 {if $address.metro}
                 <br>
-                <small class="text-muted">м. {$address.metro}</small>
+                <small class="text-muted">м. {$address.metro | e}</small>
                 {/if}
                 {if $address.text_address}
                 <br>
-                <small class="fst-italic text-muted">{$address.text_address}</small>
+                <small class="fst-italic text-muted">{$address.text_address | e}</small>
                 {/if}
             </p>
         </div>
@@ -145,9 +145,9 @@
                     </h6>
                 </div>
                 <div class="card-body">
-                    <p class="mb-0">{$delivery.name | lexicon}</p>
+                    <p class="mb-0">{$delivery.name | lexicon | e}</p>
                     {if $delivery.description}
-                    <small class="text-muted">{$delivery.description}</small>
+                    <small class="text-muted">{$delivery.description | e}</small>
                     {/if}
                 </div>
             </div>
@@ -166,9 +166,9 @@
                     </h6>
                 </div>
                 <div class="card-body">
-                    <p class="mb-0">{$payment.name | lexicon}</p>
+                    <p class="mb-0">{$payment.name | lexicon | e}</p>
                     {if $payment.description}
-                    <small class="text-muted">{$payment.description}</small>
+                    <small class="text-muted">{$payment.description | e}</small>
                     {/if}
                 </div>
             </div>
@@ -188,7 +188,7 @@
             </h6>
         </div>
         <div class="card-body">
-            <p class="mb-0">{$order.comment}</p>
+            <p class="mb-0">{$order.comment | e}</p>
         </div>
     </div>
     {/if}
