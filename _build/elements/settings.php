@@ -232,6 +232,11 @@ return [
         'xtype' => 'combo-boolean',
         'area' => 'ms3_frontend',
     ],
+    'ms3_frontend_assets_mode' => [
+        'value' => 'always',
+        'xtype' => 'textfield',
+        'area' => 'ms3_frontend',
+    ],
     'ms3_frontend_assets' => [
         'value' => '[
             "[[+cssUrl]]web\/lib\/izitoast\/iziToast.min.css",

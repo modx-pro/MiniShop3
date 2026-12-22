@@ -123,6 +123,8 @@ $_lang['setting_ms3_register_global_config'] = 'Register global settings config 
 $_lang['setting_ms3_register_global_config_desc'] = 'Registers json array of important settings in DOM for use by scripts';
 $_lang['setting_ms3_frontend_assets'] = 'List of CSS/JS files to include';
 $_lang['setting_ms3_frontend_assets_desc'] = 'CSS files will be included in head, JS files will be included at end of html with defer attribute';
+$_lang['setting_ms3_frontend_assets_mode'] = 'Frontend assets inclusion mode';
+$_lang['setting_ms3_frontend_assets_mode_desc'] = 'always - include on every page (default); auto - only when the page uses MiniShop3 (snippet call, ms3Config or ms3 markup); never - do not include automatically.';
 
 
 $_lang['setting_ms3_order_format_num'] = 'Order numbering format';
