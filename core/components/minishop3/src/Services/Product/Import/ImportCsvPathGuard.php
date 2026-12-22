@@ -33,17 +33,7 @@ final class ImportCsvPathGuard
             return null;
         }
 
-        $candidate = self::isAbsolutePath($file)
-            ? $file
-            : str_replace('//', '/', rtrim($basePath, '/\\') . '/' . ltrim($file, '/\\'));
-
-        // Сравнение с разделителем: каталог-сосед site-backup не внутри site (#924).
-        $realPath = PathBoundary::resolveInside($candidate, rtrim($basePath, '/\\') . DIRECTORY_SEPARATOR);
-        if ($realPath === null || !is_file($realPath)) {
-            return null;
-        }
-
-        return $realPath;
+        return self::resolveUnderBase($file, $basePath);
     }
 
     /**
@@ -59,14 +49,21 @@ final class ImportCsvPathGuard
             return null;
         }
 
-        $candidate = str_replace('//', '/', rtrim($basePath, '/\\') . '/' . ltrim($relativePath, '/\\'));
+        return self::resolveUnderBase($relativePath, $basePath);
+    }
 
-        // Сравнение с разделителем: каталог-сосед не считается «внутри» (#924).
-        $realPath = PathBoundary::resolveInside($candidate, rtrim($basePath, '/\\') . DIRECTORY_SEPARATOR);
-        if ($realPath === null || !is_file($realPath)) {
-            return null;
-        }
+    /**
+     * Существующий файл под base: сравнение с разделителем, иначе соседний
+     * каталог с общим префиксом считался бы «внутри» (#924).
+     */
+    private static function resolveUnderBase(string $path, string $basePath): ?string
+    {
+        $candidate = self::isAbsolutePath($path)
+            ? $path
+            : str_replace('//', '/', rtrim($basePath, '/\\') . '/' . ltrim($path, '/\\'));
 
-        return $realPath;
+        $resolved = PathBoundary::resolveInside($candidate, rtrim($basePath, '/\\') . DIRECTORY_SEPARATOR);
+
+        return $resolved !== null && is_file($resolved) ? $resolved : null;
     }
 }

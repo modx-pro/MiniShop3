@@ -3,6 +3,7 @@
 namespace MiniShop3\Processors\Utilities\Import;
 
 use MiniShop3\Services\Product\Import\ProductImportService;
+use MiniShop3\Utils\PathBoundary;
 use MODX\Revolution\Processors\Processor;
 
 /**
@@ -44,16 +45,15 @@ class Preview extends Processor
 
             // Build and validate file path
             $fullPath = str_replace('//', '/', MODX_BASE_PATH . $file);
-            $realPath = realpath($fullPath);
-            $realBasePath = realpath(MODX_BASE_PATH);
 
-            if ($realPath === false) {
+            if (!is_file($fullPath)) {
                 return $this->failure($this->modx->lexicon('ms3_utilities_import_file_nf', ['path' => $fullPath]));
             }
 
             // Path traversal protection: сравнение с разделителем, иначе
             // соседний каталог с общим префиксом считается «внутри» (#924).
-            if ($realBasePath === false || !\MiniShop3\Utils\PathBoundary::isInside($realPath, $realBasePath)) {
+            $realPath = PathBoundary::resolveInside($fullPath, MODX_BASE_PATH);
+            if ($realPath === null) {
                 return $this->failure($this->modx->lexicon('ms3_utilities_import_file_outside'));
             }
 

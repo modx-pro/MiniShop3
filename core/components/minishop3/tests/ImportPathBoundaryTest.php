@@ -56,6 +56,20 @@ file_put_contents($outsideImage, 'x');
 $assertSame(realpath($image), ImportCsvPathGuard::resolveAssetUnderBase('img.png', $base), 'ассет внутри base');
 $assertSame(null, ImportCsvPathGuard::resolveAssetUnderBase('../site-backup/secret.png', $base), 'ассет из соседа');
 
+// Симлинк внутри base на файл снаружи: проверять должна именно граница,
+// а старый str_contains('..') такой путь пропускает.
+$link = $base . DIRECTORY_SEPARATOR . 'link.png';
+if (@symlink($outsideImage, $link)) {
+    $assertSame(null, ImportCsvPathGuard::resolveAssetUnderBase('link.png', $base), 'симлинк за границу');
+    @unlink($link);
+}
+
+$csvLink = $base . DIRECTORY_SEPARATOR . 'link.csv';
+if (@symlink($outside, $csvLink)) {
+    $assertSame(null, ImportCsvPathGuard::resolveCsvFileUnderBase('link.csv', $base), 'csv-симлинк за границу');
+    @unlink($csvLink);
+}
+
 @unlink($image);
 @unlink($outsideImage);
 $cleanup();
@@ -65,8 +79,11 @@ $preview = (string) file_get_contents(__DIR__ . '/../src/Processors/Utilities/Im
 if (str_contains($preview, 'str_starts_with($realPath, $realBasePath)')) {
     $fail('Preview.php не должен сравнивать пути через str_starts_with');
 }
-if (!str_contains($preview, 'PathBoundary::isInside')) {
-    $fail('Preview.php должен использовать PathBoundary::isInside');
+if (!str_contains($preview, 'PathBoundary::resolveInside')) {
+    $fail('Preview.php должен использовать PathBoundary::resolveInside');
+}
+if (!str_contains($preview, 'is_file($fullPath)')) {
+    $fail('Preview.php должен проверять is_file до границы');
 }
 
 fwrite(STDOUT, "OK ImportPathBoundaryTest\n");
