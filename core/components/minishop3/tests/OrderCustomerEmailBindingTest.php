@@ -1,11 +1,12 @@
 <?php
 
 /**
- * Гостевой заказ не привязывается к аккаунту с неподтверждённым email
+ * Гостевой заказ не привязывается к чужому аккаунту по email
  * (GHSA-2fw9-2wwj-j8gc).
  *
- * Иначе тот, кто первым зарегистрировал чужой адрес, получал заказ жертвы
- * вместе с ФИО, телефоном, адресом и составом корзины.
+ * Адрес из формы оформления не подтверждён: привязка по нему отдавала заказ
+ * и персональные данные тому, кто первым зарегистрировал адрес, а также
+ * позволяла «накидать» заказы в чужую историю.
  *
  * Запуск: php tests/OrderCustomerEmailBindingTest.php
  */
@@ -24,16 +25,20 @@ if ($source === '') {
     $fail('не читается CustomerOrderResolver.php');
 }
 
-if (substr_count($source, 'findVerifiedByEmail') < 3) {
-    $fail('findVerifiedByEmail должен быть объявлен и использован в обоих путях привязки');
-}
-
-if (!str_contains($source, "get('email_verified_at')")) {
-    $fail('привязка должна проверять email_verified_at');
-}
-
 if (preg_match('/\$msCustomer\s*=\s*\$this->findByEmail\(/', $source)) {
-    $fail('нельзя привязывать заказ через сырой findByEmail без проверки подтверждения');
+    $fail('заказ нельзя привязывать к аккаунту по email');
+}
+
+if (!str_contains($source, 'if ($this->findByEmail($email) !== null) {')) {
+    $fail('существующий аккаунт с таким email должен оставлять заказ гостевым');
+}
+
+if (!str_contains($source, 'left guest: email already belongs to an account')) {
+    $fail('отказ привязать заказ к чужому аккаунту должен логироваться');
+}
+
+if (str_contains($source, 'findVerifiedByEmail')) {
+    $fail('мёртвый findVerifiedByEmail должен быть удалён');
 }
 
 fwrite(STDOUT, "OK OrderCustomerEmailBindingTest\n");
