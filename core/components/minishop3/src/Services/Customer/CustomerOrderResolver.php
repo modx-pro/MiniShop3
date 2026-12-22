@@ -49,16 +49,12 @@ class CustomerOrderResolver
                 $orderData = $orderResponse['data']['order'] ?? [];
             }
 
-            $email = $orderData['address_email'] ?? '';
-            if ($email !== '') {
-                // Link order to existing account by email only.
-                // Never overwrite msCustomer.token — that hands the guest session the victim's account.
-                $msCustomer = $this->findByEmail($email);
-            }
-
-            if (!$msCustomer) {
-                $msCustomer = $this->createFromOrderData($customer, $token, $orderData);
-            }
+            // No email-based attach for guests: the address in the checkout
+            // form is unverified input, so binding the order to an account
+            // with that email would hand a stranger the order and its PII.
+            // Only the token of an authenticated customer (getByToken above)
+            // identifies the owner; otherwise the order stays guest.
+            $msCustomer = $this->createFromOrderData($customer, $token, $orderData);
         }
 
         $response = $this->ms3->utils->invokeEvent('msOnGetOrderCustomer', [
@@ -85,6 +81,18 @@ class CustomerOrderResolver
             return null;
         }
 
+        // An account with this address already exists: never attach the order
+        // to it and never create a duplicate. The real owner can still open
+        // the order by its uuid link.
+        if ($this->findByEmail($email) !== null) {
+            $this->modx->log(
+                modX::LOG_LEVEL_WARN,
+                "[CustomerOrderResolver] Order for {$email} left guest: email already belongs to an account"
+            );
+
+            return null;
+        }
+
         $autoRegister = (bool) $this->modx->getOption('ms3_customer_auto_register_on_order', null, true);
         $autoLogin = (bool) $this->modx->getOption('ms3_customer_auto_login_on_order', null, true);
         $msCustomer = null;
@@ -106,9 +114,6 @@ class CustomerOrderResolver
 
                 if ($registerResult['success']) {
                     $msCustomer = $registerResult['customer'];
-                } else {
-                    // Email already registered: attach order only — no token/session takeover
-                    $msCustomer = $this->findByEmail($email);
                 }
             }
         }
