@@ -5,6 +5,7 @@ namespace MiniShop3\Processors\Gallery;
 use MiniShop3\MiniShop3;
 use MiniShop3\Model\msProduct;
 use MiniShop3\Model\msProductFile;
+use MiniShop3\Services\Gallery\UploadFilePolicy;
 use MiniShop3\Services\Product\RemoteImageFetcher;
 use MiniShop3\Utils\PathBoundary;
 use MODX\Revolution\modX;
@@ -81,28 +82,22 @@ class Upload extends ModelProcessor
         $extension = strtolower($pathinfo['extension']);
         $filename = strtolower($pathinfo['filename']);
 
-        $image_extensions = $allowed_extensions = [];
-        if (!empty($properties['imageExtensions'])) {
-            $image_extensions = array_map('trim', explode(',', strtolower($properties['imageExtensions'])));
-        }
-        if (!empty($properties['allowedFileTypes'])) {
-            $allowed_extensions = array_map('trim', explode(',', strtolower($properties['allowedFileTypes'])));
-        }
-        if (!empty($allowed_extensions) && !in_array($extension, $allowed_extensions)) {
+        $image_extensions = UploadFilePolicy::imageExtensions($properties);
+        $allowed_extensions = UploadFilePolicy::allowedExtensions($properties);
+        if (!in_array($extension, $allowed_extensions, true)) {
             @unlink($data['tmp_name']);
 
             return $this->failure($this->modx->lexicon('ms3_err_gallery_ext'));
-        } else {
-            if (in_array($extension, $image_extensions)) {
-                if (empty($data['properties']['height']) || empty($data['properties']['width'])) {
-                    @unlink($data['tmp_name']);
+        }
+        if (in_array($extension, $image_extensions, true)) {
+            if (empty($data['properties']['height']) || empty($data['properties']['width'])) {
+                @unlink($data['tmp_name']);
 
-                    return $this->failure($this->modx->lexicon('ms3_err_wrong_image'));
-                }
-                $type = 'image';
-            } else {
-                $type = $extension;
+                return $this->failure($this->modx->lexicon('ms3_err_wrong_image'));
             }
+            $type = 'image';
+        } else {
+            $type = $extension;
         }
 
         // Duplicate check
@@ -118,9 +113,9 @@ class Upload extends ModelProcessor
         }
 
         $filename = !empty($properties['imageNameType']) && $properties['imageNameType'] == 'friendly'
-            ? $this->product->cleanAlias($filename)
+            ? UploadFilePolicy::safeBaseName($this->product->cleanAlias($filename), $data['hash'])
             : $data['hash'];
-        $filename = str_replace(',', '', $filename) . '.' . $extension;
+        $filename .= '.' . $extension;
         $tmp_filename = $filename;
         $i = 1;
         while (true) {
