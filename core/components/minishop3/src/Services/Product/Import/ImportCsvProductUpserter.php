@@ -39,14 +39,24 @@ final class ImportCsvProductUpserter
             $q->innerJoin(msProductData::class, 'Data', $classAlias . '.id = Data.id');
         }
 
-        $key = $this->ctx->params['key'];
+        $key = (string) $this->ctx->params['key'];
+        $resourceFields = $this->ctx->modx->getFields($data['class_key']);
+        $productFields = $isProduct ? $this->ctx->modx->getFields(msProductData::class) : [];
+
+        // Ключ приходит из запроса и попадает в where-массив xPDO, где ':' разделяет
+        // колонку и SQL-оператор. Поэтому принимаем только реальное поле модели.
+        if ($key === '' || (!isset($resourceFields[$key]) && !isset($productFields[$key]))) {
+            $this->ctx->modx->log(modX::LOG_LEVEL_ERROR, "[ImportCsvProductUpserter] Unknown key '{$key}'");
+
+            return null;
+        }
+
         $keyValue = $data[$key] ?? null;
 
         if ($keyValue === null) {
             return null;
         }
 
-        $resourceFields = $this->ctx->modx->getFields($data['class_key']);
         if (isset($resourceFields[$key])) {
             $q->where([$key => $keyValue]);
         } elseif ($isProduct) {

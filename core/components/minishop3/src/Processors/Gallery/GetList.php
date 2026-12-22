@@ -6,6 +6,7 @@ use MiniShop3\MiniShop3;
 use MiniShop3\Model\msProduct;
 use MiniShop3\Model\msProductData;
 use MiniShop3\Model\msProductFile;
+use MiniShop3\Services\Grid\SortParamPolicy;
 use MiniShop3\Services\Product\ProductDocumentPolicy;
 use MiniShop3\Services\Product\ProductImageService;
 use MODX\Revolution\modX;
@@ -123,16 +124,13 @@ class GetList extends GetListProcessor
         $c->select($this->modx->getSelectColumns($this->classKey, $this->shortClassKey));
 
         $sortClassKey = $this->getSortClassKey();
-        $sortKey = $this->modx->getSelectColumns(
-            $sortClassKey,
-            $this->shortClassKey,
-            '',
-            [$this->getProperty('sort')]
+        $sort = SortParamPolicy::pickColumn(
+            $this->getProperty('sort'),
+            array_keys($this->modx->getFields($sortClassKey)),
+            'id'
         );
-        if (empty($sortKey)) {
-            $sortKey = $this->getProperty('sort');
-        }
-        $c->sortby($sortKey, $this->getProperty('dir'));
+        $sortKey = $this->modx->getSelectColumns($sortClassKey, $this->shortClassKey, '', [$sort]);
+        $c->sortby($sortKey, SortParamPolicy::direction($this->getProperty('dir')));
         if ($limit > 0) {
             $c->limit($limit, $start);
         }

@@ -4,6 +4,7 @@ namespace MiniShop3\Processors\Customer;
 
 use MiniShop3\Model\msCustomer;
 use MiniShop3\Services\Customer\CustomerManagerFields;
+use MiniShop3\Services\Grid\SortParamPolicy;
 use MODX\Revolution\Processors\Model\GetListProcessor;
 use xPDO\Om\xPDOQuery;
 use xPDO\Om\xPDOQueryCondition;
@@ -77,17 +78,16 @@ class GetList extends GetListProcessor
         $q = clone $c;
         $q->query['columns'] = ['SQL_CALC_FOUND_ROWS msCustomer.id'];
         $sortClassKey = $this->getSortClassKey();
-        $sortKey = $this->modx->getSelectColumns(
-            $sortClassKey,
-            $this->getProperty('sortAlias', 'msCustomer'),
-            '',
-            [$this->getProperty('sort')]
+        $sortAlias = $this->getProperty('sortAlias', 'msCustomer');
+        $sort = SortParamPolicy::pickColumn(
+            $this->getProperty('sort'),
+            array_keys($this->modx->getFields($sortClassKey)),
+            'id'
         );
-        if (empty($sortKey)) {
-            $sortKey = $this->getProperty('sort');
-        }
+        $sortKey = $this->modx->getSelectColumns($sortClassKey, $sortAlias, '', [$sort]);
+        $sortDir = SortParamPolicy::direction($this->getProperty('dir'));
 
-        $q->sortby($sortKey, $this->getProperty('dir'));
+        $q->sortby($sortKey, $sortDir);
         if ($limit > 0) {
             $q->limit($limit, $start);
         }
@@ -103,7 +103,7 @@ class GetList extends GetListProcessor
                 new xPDOQueryCondition(['sql' => 'msCustomer.id IN ' . $ids, 'conjunction' => 'AND']),
             ]
         ];
-        $c->sortby($sortKey, $this->getProperty('dir'));
+        $c->sortby($sortKey, $sortDir);
 
         $this->setProperty('total', $total);
 
