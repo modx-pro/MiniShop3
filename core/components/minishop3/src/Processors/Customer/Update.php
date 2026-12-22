@@ -2,6 +2,7 @@
 
 namespace MiniShop3\Processors\Customer;
 
+use MiniShop3\Controllers\Auth\PasswordAuthProvider;
 use MiniShop3\MiniShop3;
 use MiniShop3\Model\msCustomer;
 use MiniShop3\Model\msOrder;
@@ -18,6 +19,29 @@ class Update extends UpdateProcessor
     public $beforeSaveEvent = 'msOnBeforeUpdateCustomer';
     public $afterSaveEvent = 'msOnUpdateCustomer';
     public $permission = 'msorder_save';
+
+    /**
+     * Пароль покупателя через legacy-процессор: только с правом настроек,
+     * только хэшем. Иначе msorder_save позволял записать произвольное
+     * значение в password и захватить аккаунт.
+     *
+     * @return string|bool
+     */
+    public function beforeSet()
+    {
+        $password = $this->getProperty('password');
+
+        if ($password !== null && trim((string) $password) !== '') {
+            if (!$this->modx->hasPermission('mssetting_save')) {
+                return 'Permission denied to change customer password';
+            }
+            $this->setProperty('password', PasswordAuthProvider::hashPassword(trim((string) $password)));
+        } else {
+            $this->unsetProperty('password');
+        }
+
+        return parent::beforeSet();
+    }
 
     /**
      * Ядро отдаёт в ответе сам объект (UpdateProcessor::cleanup() → success('', $this->object)),

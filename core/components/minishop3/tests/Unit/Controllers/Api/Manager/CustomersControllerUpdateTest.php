@@ -219,6 +219,7 @@ final class CustomersControllerUpdateTest extends TestCase
         FakeUpdateCustomer $customer,
         AuthManager $authManager,
         bool $aclEnabled,
+        array $permissions = [],
     ): array {
         $invalidator = new CatalogAclCacheInvalidator(new CatalogAclInvalidatorModxStub(
             new class {
@@ -242,11 +243,12 @@ final class CustomersControllerUpdateTest extends TestCase
             ['web'],
         ));
 
-        $modx = new class ($customer, $authManager, $invalidator) extends modX {
+        $modx = new class ($customer, $authManager, $invalidator, $permissions) extends modX {
             public function __construct(
                 private FakeUpdateCustomer $customer,
                 private AuthManager $authManager,
                 private CatalogAclCacheInvalidator $invalidator,
+                private array $permissions = [],
             ) {
                 parent::__construct();
                 $this->lexicon = new class {
@@ -287,6 +289,11 @@ final class CustomersControllerUpdateTest extends TestCase
                 return $key;
             }
 
+            public function hasPermission(string $permission): bool
+            {
+                return in_array($permission, $this->permissions, true);
+            }
+
             public function getObject($className, $criteria = null, $cacheFlag = true)
             {
                 if ($className === msCustomer::class) {
@@ -323,9 +330,55 @@ final class CustomersControllerUpdateTest extends TestCase
         return [$modx, $invalidator];
     }
 
-    private function modx(FakeUpdateCustomer $customer, AuthManager $authManager): modX
+    private function modx(FakeUpdateCustomer $customer, AuthManager $authManager, array $permissions = []): modX
     {
-        return $this->modxWithAclInvalidator($customer, $authManager, aclEnabled: false)[0];
+        return $this->modxWithAclInvalidator($customer, $authManager, aclEnabled: false, permissions: $permissions)[0];
+    }
+
+    public function testUpdatePasswordDeniedWithoutSettingPermission(): void
+    {
+        $customer = new FakeUpdateCustomer([
+            'id' => 13,
+            'first_name' => 'Ivy',
+            'is_active' => 1,
+            'is_blocked' => 0,
+        ]);
+        $authManager = $this->createMock(AuthManager::class);
+        $authManager->expects(self::never())->method('revokeTokens');
+
+        $data = (new CustomersController($this->modx($customer, $authManager)))->update([
+            'id' => 13,
+            'password' => 'new-secret',
+        ]);
+
+        self::assertFalse($data['success'] ?? true);
+        self::assertNull($customer->get('password'));
+    }
+
+    public function testUpdatePasswordHashesAndRevokesWithSettingPermission(): void
+    {
+        $customer = new FakeUpdateCustomer([
+            'id' => 14,
+            'first_name' => 'Jon',
+            'is_active' => 1,
+            'is_blocked' => 0,
+        ]);
+        $authManager = $this->createMock(AuthManager::class);
+        $authManager->expects(self::once())
+            ->method('revokeTokens')
+            ->with(self::identicalTo($customer))
+            ->willReturn(1);
+
+        $data = (new CustomersController($this->modx($customer, $authManager, ['mssetting_save'])))->update([
+            'id' => 14,
+            'password' => 'new-secret',
+        ]);
+
+        self::assertTrue($data['success'] ?? false);
+        $hash = $customer->get('password');
+        self::assertIsString($hash);
+        self::assertNotSame('new-secret', $hash);
+        self::assertTrue(password_verify('new-secret', $hash));
     }
 }
 
