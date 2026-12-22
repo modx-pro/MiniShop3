@@ -15,6 +15,7 @@ use MiniShop3\Utils\ExtraFields;
 use MiniShop3\Utils\Format;
 use MiniShop3\Utils\Services;
 use MiniShop3\Utils\Utils;
+use MODX\Revolution\modChunk;
 use MODX\Revolution\modTemplate;
 use MODX\Revolution\modX;
 use ModxPro\PdoTools\CoreTools;
@@ -121,13 +122,17 @@ class MiniShop3
 
     public function registerFrontend($ctx = 'web')
     {
-        if ($ctx !== 'mgr' && (!defined('MODX_API_MODE') || !MODX_API_MODE)) {
-            if (!$this->shouldRegisterFrontendAssets()) {
-                return;
-            }
+        if ($ctx === 'mgr' || (defined('MODX_API_MODE') && MODX_API_MODE)) {
+            return;
+        }
 
-            $this->modx->lexicon->load('minishop3:default');
+        $this->modx->lexicon->load('minishop3:default');
 
+        $mode = $this->frontendAssetsMode();
+        $registerAssets = $mode === FrontendAssetsPolicy::MODE_ALWAYS
+            || ($mode === FrontendAssetsPolicy::MODE_AUTO && $this->pageUsesMiniShop3());
+
+        if ($registerAssets) {
             $config = $this->pdoFetch->makePlaceholders($this->config);
 
             $assets = json_decode($this->modx->getOption('ms3_frontend_assets', null, '[]'), true);
@@ -154,7 +159,11 @@ class MiniShop3
                     }
                 }
             }
+        }
 
+        // never = ассеты подключаются вручную: конфиг оставляем на отдельной
+        // настройке ms3_register_global_config.
+        if ($registerAssets || $mode === FrontendAssetsPolicy::MODE_NEVER) {
             $registerGlobalConfig = json_decode($this->modx->getOption('ms3_register_global_config', null, true), true);
             if ($registerGlobalConfig) {
                 $tokenName = $this->modx->getOption('ms3_token_name', null, 'ms3_token');
@@ -181,38 +190,74 @@ class MiniShop3
     }
 
     /**
-     * Подключать ли ассеты на текущей странице (ms3_frontend_assets_mode).
-     *
-     * В режиме auto смотрим содержимое ресурса и его шаблона: если
-     * MiniShop3 там не упоминается, его CSS/JS не нужны. Без ресурса
-     * (API/коннектор) решает только режим.
+     * Режим подключения фронтенд-ассетов (ms3_frontend_assets_mode).
      */
-    protected function shouldRegisterFrontendAssets(): bool
+    protected function frontendAssetsMode(): string
     {
-        $mode = FrontendAssetsPolicy::normalizeMode(
-            $this->modx->getOption('ms3_frontend_assets_mode', null, FrontendAssetsPolicy::MODE_ALWAYS)
-        );
+        $raw = $this->modx->getOption('ms3_frontend_assets_mode', null, FrontendAssetsPolicy::MODE_ALWAYS);
+        $mode = FrontendAssetsPolicy::normalizeMode($raw);
+        $known = [
+            FrontendAssetsPolicy::MODE_ALWAYS,
+            FrontendAssetsPolicy::MODE_AUTO,
+            FrontendAssetsPolicy::MODE_NEVER,
+        ];
 
-        $resource = $this->modx->resource ?? null;
-        if (!is_object($resource) || !method_exists($resource, 'get')) {
-            return $mode === FrontendAssetsPolicy::MODE_ALWAYS;
+        if (is_string($raw) && !in_array(strtolower(trim($raw)), $known, true)) {
+            $this->modx->log(
+                modX::LOG_LEVEL_WARN,
+                "[MiniShop3] Unknown ms3_frontend_assets_mode '{$raw}', using '{$mode}'"
+            );
         }
 
-        $templateContent = '';
+        return $mode;
+    }
+
+    /**
+     * Упоминает ли страница MiniShop3 в ресурсе, шаблоне или чанках.
+     *
+     * Смотрим только разметку, а не отрендеренный HTML: в OnLoadWebDocument
+     * контент ещё не разобран. Чанки читаются рекурсивно до двух уровней.
+     */
+    protected function pageUsesMiniShop3(): bool
+    {
+        // OnLoadWebDocument всегда выполняется в контексте ресурса.
+        $resource = $this->modx->resource;
+
+        $markup = (string) $resource->get('content');
+
         $templateId = (int) $resource->get('template');
         if ($templateId > 0) {
             /** @var modTemplate|null $template */
             $template = $this->modx->getObject(modTemplate::class, $templateId);
             if ($template) {
-                $templateContent = (string) $template->get('content');
+                $markup .= "\n" . $template->get('content');
             }
         }
 
-        return FrontendAssetsPolicy::shouldRegister(
-            $mode,
-            (string) $resource->get('content'),
-            $templateContent
-        );
+        return FrontendAssetsPolicy::pageUsesMiniShop3($markup . $this->chunkMarkup($markup, 2));
+    }
+
+    /**
+     * Содержимое чанков, на которые ссылаются [[$name]], до $depth уровней.
+     */
+    private function chunkMarkup(string $markup, int $depth): string
+    {
+        if ($depth <= 0 || !preg_match_all('/\[\[\$([A-Za-z0-9_-]+)/', $markup, $matches)) {
+            return '';
+        }
+
+        $collected = '';
+        foreach (array_unique($matches[1]) as $name) {
+            /** @var modChunk|null $chunk */
+            $chunk = $this->modx->getObject(modChunk::class, ['name' => $name]);
+            if (!$chunk) {
+                continue;
+            }
+            $content = (string) $chunk->get('content');
+            $collected .= "\n" . $content . $this->chunkMarkup($content, $depth - 1);
+        }
+
+        return $collected;
     }
 
     /**

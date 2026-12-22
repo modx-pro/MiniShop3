@@ -20,6 +20,23 @@ final class FrontendAssetsPolicy
     public const MODE_AUTO = 'auto';
     public const MODE_NEVER = 'never';
 
+    /**
+     * Сниппеты компонента: их вызов на странице означает, что ассеты нужны.
+     *
+     * @var list<string>
+     */
+    public const SNIPPETS = [
+        'msProducts',
+        'msCart',
+        'msGallery',
+        'msOptions',
+        'msCustomer',
+        'msOrder',
+        'msGetOrder',
+        'msProductOptions',
+        'msOrderTotal',
+    ];
+
     private function __construct()
     {
     }
@@ -52,11 +69,23 @@ final class FrontendAssetsPolicy
     }
 
     /**
-     * Есть ли на странице след MiniShop3: вызов сниппета ([[ms3_cart]]),
-     * глобальный конфиг (ms3Config) или ms3-класс (ms3-order).
+     * Есть ли на странице след MiniShop3: вызов сниппета ([[!msCart]]),
+     * глобальный конфиг (ms3Config) или ms3-разметка (класс ms3-order).
+     *
+     * @param string $markup содержимое ресурса/шаблона/чанка, не готовый HTML
      */
-    public static function pageUsesMiniShop3(string $html): bool
+    public static function pageUsesMiniShop3(string $markup): bool
     {
-        return preg_match('/\bms3/i', $html) === 1;
+        if (preg_match('/\bms3/i', $markup) === 1) {
+            return true;
+        }
+
+        foreach (self::SNIPPETS as $snippet) {
+            if (preg_match('/\[\[\s*!?\s*' . preg_quote($snippet, '/') . '\b/i', $markup) === 1) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
