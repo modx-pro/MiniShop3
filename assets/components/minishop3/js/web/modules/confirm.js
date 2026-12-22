@@ -133,6 +133,14 @@ const ms3Confirm = (function () {
     if (confirmed) {
       if (el.tagName === 'A' && el.href) {
         window.location.href = el.href
+      } else if (el.form) {
+        // Кнопка/элемент внутри формы (например, logout): отправляем форму,
+        // иначе preventDefault выше оставляет действие без эффекта.
+        if (typeof el.form.requestSubmit === 'function') {
+          el.form.requestSubmit(el.type === 'submit' ? el : undefined)
+        } else {
+          el.form.submit()
+        }
       }
     }
   })

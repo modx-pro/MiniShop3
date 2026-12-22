@@ -8,6 +8,7 @@ use MiniShop3\Router\HttpStatus;
 use MiniShop3\Router\Response;
 use MiniShop3\Services\TokenService;
 use MiniShop3\Utils\CookieHelper;
+use MiniShop3\Utils\CsrfGuard;
 use MiniShop3\Utils\SessionHelper;
 use MODX\Revolution\modX;
 
@@ -107,11 +108,34 @@ class TokenMiddleware implements MiddlewareInterface
         // Resolve token (middleware order; login bind uses getBindableTokenString)
         $token = TokenService::resolveTokenFromRequest();
 
+        // Реальный источник аутентификации: заголовок важнее cookie, а поле
+        // ms3_token в теле формы не должно маскировать cookie-аутентификацию.
+        $tokenFromCookie = $cookieToken !== ''
+            && $token === $cookieToken
+            && TokenService::resolveBearerOrLegacyHeader() === '';
+
         // If a token is present, always validate it (do not skip via session bypass).
         if (!empty($token)) {
             $resolved = $tokenService->resolveApiToken($token);
 
             if ($resolved['reason'] === 'ok') {
+                if (
+                    $tokenFromCookie
+                    && !CsrfGuard::allowsCookieMutation(
+                        (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'),
+                        (string) ($_SERVER['HTTP_ORIGIN'] ?? ''),
+                        $this->requestHost(),
+                        isset($_SERVER['HTTP_X_REQUESTED_WITH'])
+                            && strcasecmp((string) $_SERVER['HTTP_X_REQUESTED_WITH'], 'XMLHttpRequest') === 0
+                    )
+                ) {
+                    return Response::errorWithCode(
+                        ApiErrorCode::FORBIDDEN,
+                        'ms3_err_csrf',
+                        HttpStatus::FORBIDDEN
+                    );
+                }
+
                 $tokenService->syncSessionFromToken($resolved['token']);
                 $_REQUEST['ms3_token'] = $token;
 
@@ -158,6 +182,16 @@ class TokenMiddleware implements MiddlewareInterface
         }
 
         return null;
+    }
+
+    /**
+     * Host текущего запроса без порта, для same-origin проверки.
+     */
+    private function requestHost(): string
+    {
+        $host = (string) ($_SERVER['HTTP_HOST'] ?? '');
+
+        return (string) preg_replace('/:\d+$/', '', $host);
     }
 
     /**
