@@ -157,7 +157,7 @@ final class HeadlessStorefrontJourneyTest extends WebApiTestCase
             '/api/v1/cart/add',
             [],
             ['id' => JourneyProductCatalog::FIXTURE_PRODUCT_ID, 'count' => 1],
-            [],
+            ['X-Requested-With' => 'XMLHttpRequest'],
             null,
             'cookie-guest-token'
         );
