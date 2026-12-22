@@ -10,6 +10,9 @@ class Update extends UpdateProcessor
 {
     use GuardsProductDocumentTrait;
 
+    /** Поля, которые разрешено менять из запроса; остальное — mass assignment. */
+    private const EDITABLE_PROPERTIES = ['id', 'file', 'name', 'description'];
+
     public $classKey = msProductFile::class;
     public $languageTopics = ['core:default', 'minishop3:default'];
     public $permission = 'msproductfile_save';
@@ -44,6 +47,16 @@ class Update extends UpdateProcessor
     {
         if (!$this->getProperty('id')) {
             return $this->failure($this->modx->lexicon('ms3_gallery_err_ns'));
+        }
+
+        // Массовое присвоение: базовый UpdateProcessor пишет в объект все
+        // свойства запроса, а ACL проверен только для исходного файла.
+        // Менять из запроса можно только метаданные; product_id/path/url и
+        // прочие служебные поля читаются из БД.
+        foreach (array_keys($this->getProperties()) as $property) {
+            if (!in_array($property, self::EDITABLE_PROPERTIES, true)) {
+                $this->unsetProperty($property);
+            }
         }
 
         foreach (['file', 'name'] as $v) {

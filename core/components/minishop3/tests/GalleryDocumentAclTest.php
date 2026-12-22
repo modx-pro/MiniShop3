@@ -169,6 +169,44 @@ if (
     $fail('Gallery/Sort must null-check the product before calling get() (#922)');
 }
 
+// --- Upload: ACL по товару из запроса ---------------------------------------
+
+$upload = $read('Upload');
+
+if (!str_contains($upload, 'use GuardsProductDocumentTrait;')) {
+    $fail('Gallery/Upload must use GuardsProductDocumentTrait (#922)');
+}
+
+if (
+    preg_match(
+        '/function initialize\(\)[\s\S]*?productDocumentAllowed\([\s\S]*?return \$this->productDocumentDeniedMessage\(\)/',
+        $upload
+    ) !== 1
+) {
+    $fail('Gallery/Upload must deny inside initialize() (#922)');
+}
+
+// --- Update: массовое присвоение --------------------------------------------
+
+$update = $read('Update');
+
+if (!str_contains($update, 'EDITABLE_PROPERTIES')) {
+    $fail('Gallery/Update must keep the editable allowlist in one constant (#922)');
+}
+
+if (!str_contains($update, "['id', 'file', 'name', 'description']")) {
+    $fail('Gallery/Update must allowlist editable properties (#922)');
+}
+
+if (
+    preg_match(
+        '/foreach \(array_keys\(\$this->getProperties\(\)\)[\s\S]*?unsetProperty\(/',
+        $update
+    ) !== 1
+) {
+    $fail('Gallery/Update must drop non-allowlisted request properties before save (#922)');
+}
+
 // --- Multiple: белый список подпроцессоров ---------------------------------
 
 $multiple = $read('Multiple');

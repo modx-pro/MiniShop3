@@ -14,6 +14,8 @@ use MODX\Revolution\Sources\modMediaSource;
 
 class Upload extends ModelProcessor
 {
+    use GuardsProductDocumentTrait;
+
     /**
      * Потолок пикселей против гигапиксельных файлов (#923).
      *
@@ -57,6 +59,10 @@ class Upload extends ModelProcessor
         $this->product = $this->modx->getObject(msProduct::class, $id);
         if (!$this->product) {
             return $this->modx->lexicon('ms3_gallery_err_no_product');
+        }
+        // Галерея товара закрыта для тех, кому закрыт сам документ (#922).
+        if (!$this->productDocumentAllowed((int) $this->product->get('id'))) {
+            return $this->productDocumentDeniedMessage();
         }
         // Write path: the product container must exist before the upload.
         if (!$this->mediaSource = $this->product->initializeMediaSource(true)) {
