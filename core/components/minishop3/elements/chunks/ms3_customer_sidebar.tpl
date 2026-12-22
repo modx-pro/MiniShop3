@@ -52,14 +52,14 @@
         {* Имя клиента *}
         <h5 class="customer-name mb-1">
             {if $first_name || $last_name}
-                {$first_name} {$last_name}
+                {$first_name | e} {$last_name | e}
             {else}
                 {'ms3_customer_guest' | lexicon}
             {/if}
         </h5>
 
         {* Email *}
-        <p class="customer-email text-muted small mb-2">{$email}</p>
+        <p class="customer-email text-muted small mb-2">{$email | e}</p>
 
         {* Статус верификации email *}
         {if $customer.email_verified_at}

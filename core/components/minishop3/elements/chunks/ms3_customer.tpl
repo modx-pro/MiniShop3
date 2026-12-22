@@ -8,7 +8,7 @@
                         {('ms3_frontend_' ~ $field) | lexicon} <span class="required-star">*</span>
                     </label>
                     <div class="col-md-12">
-                        <input type="text" id="{$field}" placeholder="{('ms3_frontend_' ~ $field) | lexicon}" name="{$field}" value="{$form[$field]}" class="form-control{($field in list $errors) ? ' error' : ''}"{if $field in list $errors} data-ms3-error{/if}>
+                        <input type="text" id="{$field}" placeholder="{('ms3_frontend_' ~ $field) | lexicon}" name="{$field}" value="{$form[$field] | e}" class="form-control{($field in list $errors) ? ' error' : ''}"{if $field in list $errors} data-ms3-error{/if}>
                     </div>
                 </div>
 

@@ -33,10 +33,10 @@
                                class="form-control {if $errors.first_name?}is-invalid{/if}"
                                id="first_name"
                                name="first_name"
-                               value="{$customer.first_name}"
+                               value="{$customer.first_name | e}"
                                required>
                         {if $errors.first_name?}
-                        <div class="invalid-feedback">{$errors.first_name}</div>
+                        <div class="invalid-feedback">{$errors.first_name | e}</div>
                         {/if}
                     </div>
 
@@ -49,10 +49,10 @@
                                class="form-control {if $errors.last_name?}is-invalid{/if}"
                                id="last_name"
                                name="last_name"
-                               value="{$customer.last_name}"
+                               value="{$customer.last_name | e}"
                                required>
                         {if $errors.last_name?}
-                        <div class="invalid-feedback">{$errors.last_name}</div>
+                        <div class="invalid-feedback">{$errors.last_name | e}</div>
                         {/if}
                     </div>
                 </div>
@@ -67,7 +67,7 @@
                                class="form-control {if $errors.email?}is-invalid{/if}"
                                id="email"
                                name="email"
-                               value="{$customer.email}"
+                               value="{$customer.email | e}"
                                required>
                         {if $email_verified}
                         <span class="input-group-text bg-success text-white"
@@ -82,13 +82,13 @@
                                 type="button"
                                 id="resend-verification-email"
                                 data-ms3-resend-verification
-                                data-customer-id="{$customer.id}">
+                                data-customer-id="{$customer.id | e}">
                             {'ms3_customer_email_send_verification' | lexicon}
                         </button>
                         {/if}
                     </div>
                     {if $errors.email?}
-                    <div class="invalid-feedback d-block">{$errors.email}</div>
+                    <div class="invalid-feedback d-block">{$errors.email | e}</div>
                     {/if}
                     {if !$email_verified}
                     <div class="form-text text-warning">
@@ -107,7 +107,7 @@
                                class="form-control {if $errors.phone?}is-invalid{/if}"
                                id="phone"
                                name="phone"
-                               value="{$customer.phone}"
+                               value="{$customer.phone | e}"
                                required>
                         {if $phone_verified}
                         <span class="input-group-text bg-success text-white"
@@ -124,7 +124,7 @@
                         {/if}
                     </div>
                     {if $errors.phone?}
-                    <div class="invalid-feedback d-block">{$errors.phone}</div>
+                    <div class="invalid-feedback d-block">{$errors.phone | e}</div>
                     {/if}
                     <div class="form-text">
                         {'ms3_customer_phone_verification_soon' | lexicon}
