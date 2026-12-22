@@ -32,8 +32,8 @@ class Update extends UpdateProcessor
         $password = $this->getProperty('password');
 
         if ($password !== null && trim((string) $password) !== '') {
-            if (!$this->modx->hasPermission('mssetting_save')) {
-                return 'Permission denied to change customer password';
+            if (!PasswordAuthProvider::canManageCustomerPassword($this->modx)) {
+                return $this->modx->lexicon('access_denied');
             }
             $this->setProperty('password', PasswordAuthProvider::hashPassword(trim((string) $password)));
         } else {

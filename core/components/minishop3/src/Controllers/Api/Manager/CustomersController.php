@@ -214,7 +214,7 @@ class CustomersController
             if ($password !== '') {
                 // Смена пароля покупателя - не операция над заказом: одного
                 // msorder_save мало, иначе редактор заказов уводит любой аккаунт.
-                if (!$this->modx->hasPermission('mssetting_save')) {
+                if (!PasswordAuthProvider::canManageCustomerPassword($this->modx)) {
                     return Response::error(
                         'Permission denied to change customer password',
                         HttpStatus::FORBIDDEN

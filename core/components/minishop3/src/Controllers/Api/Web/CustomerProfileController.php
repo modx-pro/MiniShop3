@@ -2,8 +2,10 @@
 
 namespace MiniShop3\Controllers\Api\Web;
 
+use MiniShop3\Controllers\Auth\PasswordAuthProvider;
 use MiniShop3\MiniShop3;
 use MiniShop3\Model\msCustomer;
+use MiniShop3\Model\msCustomerToken;
 use MiniShop3\Router\ApiErrorCode;
 use MiniShop3\Router\HttpStatus;
 use MiniShop3\Router\Response;
@@ -103,22 +105,27 @@ class CustomerProfileController
             return $this->error($this->modx->lexicon('ms3_customer_err_save'));
         }
 
+        $emailChanged = false;
+
         foreach ($data as $key => $rawValue) {
             if ($key === 'email') {
                 $newEmail = trim((string) $rawValue);
-                $passwordError = $this->checkEmailChangePassword($customer, $newEmail, $currentPassword);
-                if ($passwordError !== null) {
-                    return $passwordError;
-                }
-                if (!$this->isEmailAvailable($customer, $newEmail)) {
-                    $emailError = $this->modx->lexicon('ms3_customer_err_email_exists');
-                    $_SESSION['ms3']['customer_profile_errors'] = [
-                        'email' => $emailError,
-                    ];
+                if ($this->emailChanged($customer, $newEmail)) {
+                    $passwordError = $this->checkEmailChangePassword($customer, $newEmail, $currentPassword);
+                    if ($passwordError !== null) {
+                        return $passwordError;
+                    }
+                    if (!$this->isEmailAvailable($customer, $newEmail)) {
+                        $emailError = $this->modx->lexicon('ms3_customer_err_email_exists');
+                        $_SESSION['ms3']['customer_profile_errors'] = [
+                            'email' => $emailError,
+                        ];
 
-                    return $this->error($emailError, ['errors' => ['email' => $emailError]]);
+                        return $this->error($emailError, ['errors' => ['email' => $emailError]]);
+                    }
+                    $customer->set('email_verified_at', null);
+                    $emailChanged = true;
                 }
-                $this->resetEmailVerificationIfChanged($customer, $newEmail);
                 $customer->set('email', $newEmail);
                 continue;
             }
@@ -133,6 +140,14 @@ class CustomerProfileController
 
         if (!$customer->save()) {
             return $this->error($this->modx->lexicon('ms3_customer_err_save'));
+        }
+
+        if ($emailChanged) {
+            $this->revokeEmailVerificationTokens($customer);
+            $this->modx->log(
+                modX::LOG_LEVEL_INFO,
+                "[CustomerProfileController] Email changed for customer #{$customerId}; verification tokens revoked"
+            );
         }
 
         $_SESSION['ms3']['customer_profile_success'] = true;
@@ -207,31 +222,36 @@ class CustomerProfileController
             $value = $this->normalizeQuickProfileValue($data['value'] ?? null, $fieldMeta[$key]);
         }
 
+        $emailChanged = false;
         if ($key === 'email') {
-            $passwordError = $this->checkEmailChangePassword(
-                $customer,
-                (string) $value,
-                isset($data['password']) ? (string) $data['password'] : null
-            );
-            if ($passwordError !== null) {
-                return $passwordError;
+            $newEmail = (string) $value;
+            if ($this->emailChanged($customer, $newEmail)) {
+                $passwordError = $this->checkEmailChangePassword(
+                    $customer,
+                    $newEmail,
+                    isset($data['password']) ? (string) $data['password'] : null
+                );
+                if ($passwordError !== null) {
+                    return $passwordError;
+                }
+                if (!$this->isEmailAvailable($customer, $newEmail)) {
+                    $emailError = $this->modx->lexicon('ms3_customer_err_email_exists');
+
+                    return $this->error($emailError, ['errors' => ['email' => $emailError]]);
+                }
+                $customer->set('email_verified_at', null);
+                $emailChanged = true;
             }
-        }
-
-        if ($key === 'email' && !$this->isEmailAvailable($customer, (string) $value)) {
-            $emailError = $this->modx->lexicon('ms3_customer_err_email_exists');
-
-            return $this->error($emailError, ['errors' => ['email' => $emailError]]);
-        }
-
-        if ($key === 'email') {
-            $this->resetEmailVerificationIfChanged($customer, (string) $value);
         }
 
         $customer->set($key, $value);
 
         if (!$customer->save()) {
             return $this->error($this->modx->lexicon('ms3_customer_err_save'));
+        }
+
+        if ($emailChanged) {
+            $this->revokeEmailVerificationTokens($customer);
         }
 
         return $this->success(
@@ -328,9 +348,8 @@ class CustomerProfileController
         }
 
         $hash = (string) $customer->get('password');
-        if ($hash === '' || $password === null || $password === '' || !password_verify($password, $hash)) {
+        if (!PasswordAuthProvider::verifyPassword((string) $password, $hash)) {
             $error = $this->modx->lexicon('ms3_customer_err_password_invalid');
-            $_SESSION['ms3']['customer_profile_errors'] = ['password' => $error];
 
             return $this->error($error, ['errors' => ['password' => $error]]);
         }
@@ -338,29 +357,35 @@ class CustomerProfileController
         return null;
     }
 
-    protected function resetEmailVerificationIfChanged(msCustomer $customer, string $email): void
+    /**
+     * Сменился ли email покупателя.
+     */
+    protected function emailChanged(msCustomer $customer, string $email): bool
     {
-        $oldEmail = (string)$customer->get('email');
-        if ($oldEmail === $email) {
+        return (string) $customer->get('email') !== $email;
+    }
+
+    /**
+     * Токены, выданные на старый адрес, не должны подтверждать новый.
+     */
+    protected function revokeEmailVerificationTokens(msCustomer $customer): void
+    {
+        if (!$this->modx->services->has('ms3_auth_manager')) {
             return;
         }
 
-        $customer->set('email_verified_at', null);
-
-        // Токены, выданные на старый адрес, не должны подтверждать новый.
-        if ($this->modx->services->has('ms3_auth_manager')) {
-            $authManager = $this->modx->services->get('ms3_auth_manager');
-            if ($authManager instanceof AuthManager) {
-                foreach (['email_verification', 'password_reset', 'magic_link'] as $type) {
-                    $authManager->revokeTokens($customer, $type);
-                }
-            }
+        $authManager = $this->modx->services->get('ms3_auth_manager');
+        if (!$authManager instanceof AuthManager) {
+            return;
         }
 
-        $this->modx->log(
-            modX::LOG_LEVEL_INFO,
-            "[CustomerProfileController] Email changed for customer #{$customer->get('id')}: {$oldEmail} → {$email}. Verification reset."
-        );
+        foreach ([
+            msCustomerToken::TYPE_EMAIL_VERIFICATION,
+            msCustomerToken::TYPE_PASSWORD_RESET,
+            msCustomerToken::TYPE_MAGIC_LINK,
+        ] as $type) {
+            $authManager->revokeTokens($customer, $type);
+        }
     }
 
     /**

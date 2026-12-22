@@ -137,10 +137,13 @@
                         {'ms3_customer_current_password' | lexicon}
                     </label>
                     <input type="password"
-                           class="form-control"
+                           class="form-control {if $errors.password?}is-invalid{/if}"
                            id="password"
                            name="password"
                            autocomplete="current-password">
+                    {if $errors.password?}
+                    <div class="invalid-feedback d-block">{$errors.password}</div>
+                    {/if}
                     <div class="form-text">
                         {'ms3_customer_current_password_help' | lexicon}
                     </div>

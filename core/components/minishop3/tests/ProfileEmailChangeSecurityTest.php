@@ -25,10 +25,10 @@ if ($controller === '') {
 if (substr_count($controller, 'checkEmailChangePassword(') < 3) {
     $fail('update() и updateField() должны вызывать checkEmailChangePassword');
 }
-if (!str_contains($controller, 'password_verify')) {
-    $fail('проверка пароля должна идти через password_verify');
+if (!str_contains($controller, 'PasswordAuthProvider::verifyPassword')) {
+    $fail('проверка пароля должна идти через PasswordAuthProvider::verifyPassword');
 }
-if (!str_contains($controller, "'email_verification'")) {
+if (!str_contains($controller, 'TYPE_EMAIL_VERIFICATION')) {
     $fail('при смене email должны отзываться токены email_verification');
 }
 
