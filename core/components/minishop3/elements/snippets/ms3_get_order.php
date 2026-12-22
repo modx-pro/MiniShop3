@@ -10,6 +10,7 @@ use MiniShop3\Model\msProductData;
 use MiniShop3\Model\msProductFile;
 use MiniShop3\Model\msProductOption;
 use MiniShop3\Model\msVendor;
+use MiniShop3\Services\Order\OrderViewAccess;
 use MiniShop3\Utils\ProductThumbnailJoin;
 use ModxPro\PdoTools\Fetch;
 
@@ -71,12 +72,16 @@ if (!empty($token)) {
 
 $isUuidAccess = is_string($orderIdentifier) && strlen($orderIdentifier) === 36;
 
-$canView = (
-        !empty($_SESSION['ms3']['orders']) && in_array($id, $_SESSION['ms3']['orders']))
-    || $msOrder->get('user_id') == $modx->user->id
-    || !empty($customerId) && $msOrder->get('customer_id') == $customerId
-    || $modx->user->hasSessionContext('mgr')
-    || $isUuidAccess;
+$canView = OrderViewAccess::canView(
+    (int) $id,
+    (array) ($_SESSION['ms3']['orders'] ?? []),
+    (int) $msOrder->get('user_id'),
+    (int) $modx->user->get('id'),
+    (int) $msOrder->get('customer_id'),
+    (int) $customerId,
+    $modx->user->hasSessionContext('mgr'),
+    $isUuidAccess
+);
 
 if (!$canView) {
     $modx->log(modX::LOG_LEVEL_WARN, "[msGetOrder] Access denied for order {$id}");
