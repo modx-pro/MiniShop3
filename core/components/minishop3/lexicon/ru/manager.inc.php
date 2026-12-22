@@ -244,6 +244,7 @@ $_lang['ms3_utilities_import_file_nf'] = 'Файл с расположением
 $_lang['ms3_utilities_import_fields_ns'] = 'Не заполнен параметр <br><strong>Поля импорта</strong>.';
 $_lang['ms3_utilities_import_intro'] = 'Простой импорт каталога товаров. <br>При импорте большого объема товаров ваш сайт может зависнуть.<br>Рекомендуем запускать выполнение в фоновом режиме, для этого необходимо отметить чекбокс "Использовать планировщик" (требуется установленный компонент <a href="https://modstore.pro/packages/utilities/scheduler" target="_blank">Scheduler</a>)';
 $_lang['ms3_utilities_import_key_ns'] = 'Не заполнен параметр <br><strong>Уникальное поле</strong>.';
+$_lang['ms3_utilities_import_key_invalid'] = 'Уникальное поле <strong>{key}</strong> не существует у товара.';
 $_lang['ms3_utilities_import_success'] = 'Импорт выполнен.<br>Всего обработано строк: <strong>[[+total]]</strong><br>Создано: <strong>[[+created]]</strong><br>Обновлено: <strong>[[+updated]]</strong>';
 $_lang['ms3_utilities_import_label_delimiter'] = 'Разделитель колонок в файле';
 $_lang['ms3_utilities_import_label_fields'] = 'Поля импорта';

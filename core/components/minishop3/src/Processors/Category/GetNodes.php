@@ -3,6 +3,7 @@
 namespace MiniShop3\Processors\Category;
 
 use MiniShop3\Model\msCategoryMember;
+use MiniShop3\Services\Grid\SortParamPolicy;
 use MODX\Revolution\modContext;
 use MODX\Revolution\modResource;
 use MODX\Revolution\Processors\Resource\GetNodes as ParentProcessor;
@@ -46,6 +47,12 @@ class GetNodes extends ParentProcessor
             'hidemenu',
             'class_key',
             'context_key',
+            // tree_default_sort может указывать и на даты
+            'createdon',
+            'editedon',
+            'publishedon',
+            'pub_date',
+            'unpub_date',
         ];
         $this->itemClass = modResource::class;
         $c = $this->modx->newQuery($this->itemClass);
@@ -78,7 +85,8 @@ class GetNodes extends ParentProcessor
             ]);
         }
         $c->groupby($this->modx->getSelectColumns(modResource::class, 'modResource', '', $resourceColumns), '');
-        $c->sortby('modResource.' . $this->getProperty('sortBy'), $this->getProperty('sortDir'));
+        $sortBy = SortParamPolicy::pickColumn($this->getProperty('sortBy'), $resourceColumns, 'menuindex');
+        $c->sortby('modResource.' . $sortBy, SortParamPolicy::direction($this->getProperty('sortDir')));
 
         return $c;
     }

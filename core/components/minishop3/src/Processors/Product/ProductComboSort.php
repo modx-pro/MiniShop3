@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MiniShop3\Processors\Product;
 
+use MiniShop3\Services\Grid\SortParamPolicy;
+
 /**
  * Allowlisted ORDER BY for the legacy product combo processor.
  *
@@ -29,7 +31,7 @@ final class ProductComboSort
      */
     public static function resolve(string $sort, string $dir): array
     {
-        $direction = strtoupper($dir) === 'DESC' ? 'DESC' : 'ASC';
+        $direction = SortParamPolicy::direction($dir);
         if ($sort === 'menuindex' || !in_array($sort, self::COLUMNS, true)) {
             return ["msProduct.parent {$direction}, msProduct.menuindex", $direction];
         }
