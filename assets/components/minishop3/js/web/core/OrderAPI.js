@@ -46,6 +46,18 @@ class OrderAPI {
   }
 
   /**
+   * Set several order fields at once
+   *
+   * POST /api/v1/order/set
+   *
+   * @param {Object<string, string|number>} fields - Field map
+   * @returns {Promise<Object>}
+   */
+  async set (fields) {
+    return this.api.post('/api/v1/order/set', { fields })
+  }
+
+  /**
    * Clear order
    *
    * POST /api/v1/order/clean
