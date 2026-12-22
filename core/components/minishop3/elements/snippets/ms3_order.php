@@ -89,28 +89,40 @@ $leftJoin = [
     ],
 ];
 
-// Select columns
-$select = [];
+// Select columns: integration secrets (properties, class, validation_rules)
+// никогда не попадают в контекст публичного шаблона (#889).
+$deliverySecretKeys = ['properties', 'class', 'validation_rules'];
+$paymentSecretKeys = ['properties', 'class'];
 
 if ($includeDeliveryKeys[0] === '*') {
-    $select['msDelivery'] = $modx->getSelectColumns(msDelivery::class, '`msDelivery`', 'delivery_');
+    $select['msDelivery'] = $modx->getSelectColumns(
+        msDelivery::class,
+        '`msDelivery`',
+        'delivery_',
+        $deliverySecretKeys
+    );
 } else {
     $select['msDelivery'] = $modx->getSelectColumns(
         msDelivery::class,
         '`msDelivery`',
         'delivery_',
-        $includeDeliveryKeys
+        array_values(array_diff($includeDeliveryKeys, $deliverySecretKeys))
     );
 }
 
 if ($includePaymentKeys[0] === '*') {
-    $select['msPayment'] = $modx->getSelectColumns(msPayment::class, '`msPayment`', 'payment_');
+    $select['msPayment'] = $modx->getSelectColumns(
+        msPayment::class,
+        '`msPayment`',
+        'payment_',
+        $paymentSecretKeys
+    );
 } else {
     $select['msPayment'] = $modx->getSelectColumns(
         msPayment::class,
         '`msPayment`',
         'payment_',
-        $includePaymentKeys
+        array_values(array_diff($includePaymentKeys, $paymentSecretKeys))
     );
 }
 

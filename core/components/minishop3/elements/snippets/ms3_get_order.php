@@ -10,6 +10,7 @@ use MiniShop3\Model\msProductData;
 use MiniShop3\Model\msProductFile;
 use MiniShop3\Model\msProductOption;
 use MiniShop3\Model\msVendor;
+use MiniShop3\Services\Delivery\DeliveryPublicFields;
 use MiniShop3\Utils\ProductThumbnailJoin;
 use ModxPro\PdoTools\Fetch;
 
@@ -250,6 +251,7 @@ foreach ($rows as $product) {
 
 try {
     $payment = $msOrder->getOne('Payment');
+    $delivery = $msOrder->getOne('Delivery');
     $pls = array_merge($scriptProperties, [
         'order' => $msOrder->toArray(),
         'products' => $products,
@@ -259,9 +261,7 @@ try {
         'address' => ($tmp = $msOrder->getOne('Address'))
             ? $tmp->toArray()
             : [],
-        'delivery' => ($tmp = $msOrder->getOne('Delivery'))
-            ? $tmp->toArray()
-            : [],
+        'delivery' => DeliveryPublicFields::fromEntityOrEmpty($delivery),
         'payment' => PaymentPublicFields::fromEntityOrEmpty($payment),
         'shipments' => $ms3->shipmentPublicForOrder((int) $id),
         'total' => [

@@ -184,24 +184,24 @@ abstract class Payment implements PaymentProviderInterface
      * Generate cryptographic order hash
      *
      * Used to verify data authenticity when processing callback from payment system.
-     * Uses secure HMAC-SHA256 algorithm with secret key.
-     *
-     * System setting ms3_payment_secret must be configured.
-     * If not set, site_id will be used as fallback.
+     * Uses HMAC-SHA256 with the ms3_payment_secret setting.
      *
      * @param msOrder $order Order to hash
      * @return string Order hash (64 hex characters)
+     * @throws \RuntimeException when ms3_payment_secret is not configured
      */
     public function getOrderHash(msOrder $order): string
     {
-        $secret = $this->modx->getOption('ms3_payment_secret', null, '');
+        $secret = (string)$this->modx->getOption('ms3_payment_secret', null, '');
 
-        if (empty($secret)) {
-            $secret = $this->modx->getOption('site_id');
+        // Никакого fallback: site_id публичен, и хэш с ним может посчитать кто угодно.
+        if ($secret === '') {
             $this->modx->log(
-                modX::LOG_LEVEL_WARN,
-                "[Payment] ms3_payment_secret not set, using site_id as fallback. Please set ms3_payment_secret for better security."
+                modX::LOG_LEVEL_ERROR,
+                '[Payment] ms3_payment_secret is not set; refusing to build a guessable order hash.'
             );
+
+            throw new \RuntimeException('ms3_payment_secret is not configured');
         }
 
         // Use | as separator to prevent collisions
