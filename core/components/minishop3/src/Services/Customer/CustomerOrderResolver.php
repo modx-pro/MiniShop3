@@ -51,9 +51,9 @@ class CustomerOrderResolver
 
             $email = $orderData['address_email'] ?? '';
             if ($email !== '') {
-                // Link order to existing account by email only.
-                // Never overwrite msCustomer.token — that hands the guest session the victim's account.
-                $msCustomer = $this->findByEmail($email);
+                // Link order to an account by email only when the owner has
+                // verified the address. Never overwrite msCustomer.token.
+                $msCustomer = $this->findVerifiedByEmail($email);
             }
 
             if (!$msCustomer) {
@@ -85,6 +85,19 @@ class CustomerOrderResolver
             return null;
         }
 
+        // Адрес занят неподтверждённым аккаунтом: заказ остаётся гостевым.
+        // Привязать его значит отдать чужие данные тому, кто первым
+        // зарегистрировал адрес, а создать второй аккаунт нельзя.
+        $existing = $this->findByEmail($email);
+        if ($existing !== null && empty($existing->get('email_verified_at'))) {
+            $this->modx->log(
+                modX::LOG_LEVEL_WARN,
+                "[CustomerOrderResolver] Order for {$email} left guest: email is not verified"
+            );
+
+            return null;
+        }
+
         $autoRegister = (bool) $this->modx->getOption('ms3_customer_auto_register_on_order', null, true);
         $autoLogin = (bool) $this->modx->getOption('ms3_customer_auto_login_on_order', null, true);
         $msCustomer = null;
@@ -107,8 +120,8 @@ class CustomerOrderResolver
                 if ($registerResult['success']) {
                     $msCustomer = $registerResult['customer'];
                 } else {
-                    // Email already registered: attach order only — no token/session takeover
-                    $msCustomer = $this->findByEmail($email);
+                    // Email already registered: attach a verified account only.
+                    $msCustomer = $this->findVerifiedByEmail($email);
                 }
             }
         }
@@ -140,6 +153,22 @@ class CustomerOrderResolver
                 "[CustomerOrderResolver] establishCustomerSession failed for customer #{$msCustomer->id}"
             );
         }
+    }
+
+    /**
+     * Аккаунт по email, только если владелец подтвердил адрес.
+     *
+     * Привязка к неподтверждённому аккаунту отдаёт чужой заказ и
+     * персональные данные тому, кто первым занял адрес при регистрации.
+     */
+    protected function findVerifiedByEmail(string $email): ?msCustomer
+    {
+        $customer = $this->findByEmail($email);
+        if ($customer === null || empty($customer->get('email_verified_at'))) {
+            return null;
+        }
+
+        return $customer;
     }
 
     protected function findByEmail(string $email): ?msCustomer
