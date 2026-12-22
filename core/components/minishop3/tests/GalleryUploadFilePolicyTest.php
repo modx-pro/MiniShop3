@@ -56,6 +56,18 @@ $assertSame(
     'imageExtensions'
 );
 
+$assertSame(
+    UploadFilePolicy::DEFAULT_IMAGE_EXTENSIONS,
+    UploadFilePolicy::imageExtensions([]),
+    'пустые imageExtensions дают безопасный набор изображений'
+);
+
+$assertSame(
+    ['jpg', 'pdf'],
+    UploadFilePolicy::allowedExtensions(['allowedFileTypes' => 'php,html,svg,js,jpg,pdf']),
+    'исполняемые и разметочные расширения вычитаются даже из настроек source'
+);
+
 // --- safeBaseName ----------------------------------------------------------
 
 $assertSame('shell-php', UploadFilePolicy::safeBaseName('shell.php', 'aabbcc'), 'точка не сохраняется');

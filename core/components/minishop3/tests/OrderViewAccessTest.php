@@ -44,4 +44,13 @@ $assert(false, OrderViewAccess::canView(6, [5], 0, 0, 0, 0, false, false), 'др
 $assert(true, OrderViewAccess::canView(5, [], 0, 1, 0, 0, true, false), 'менеджер видит любой заказ');
 $assert(true, OrderViewAccess::canView(5, [], 0, 0, 0, 0, false, true), 'uuid-ссылка работает');
 
+// Wiring: сниппет должен звать проверку доступа, а не держать её копию.
+$snippet = (string) file_get_contents(__DIR__ . '/../elements/snippets/ms3_get_order.php');
+if (!str_contains($snippet, 'OrderViewAccess::canView')) {
+    $fail('ms3_get_order.php должен использовать OrderViewAccess::canView');
+}
+if (!str_contains($snippet, 'ManagerOrderPresenter::HIDDEN_ORDER_FIELDS')) {
+    $fail('ms3_get_order.php не должен отдавать секретные поля заказа в чанк');
+}
+
 fwrite(STDOUT, "OK OrderViewAccessTest\n");

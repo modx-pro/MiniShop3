@@ -20,6 +20,19 @@ final class UploadFilePolicy
      */
     public const DEFAULT_IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
 
+    /**
+     * Расширения, которые не принимаются никогда, даже если source их разрешил.
+     *
+     * Файлы галереи лежат в публичном каталоге того же origin: PHP/HTML/SVG
+     * там означают исполнение или XSS, а не «просто файл».
+     *
+     * @var list<string>
+     */
+    public const NEVER_ALLOWED_EXTENSIONS = [
+        'php', 'php3', 'php4', 'php5', 'php7', 'php8', 'phtml', 'phar', 'inc',
+        'html', 'htm', 'xhtml', 'shtml', 'svg', 'js', 'mjs',
+    ];
+
     private function __construct()
     {
     }
@@ -27,9 +40,9 @@ final class UploadFilePolicy
     /**
      * Разрешённые расширения для источника.
      *
-     * Пустой allowedFileTypes больше не означает «любое расширение»:
-     * берутся imageExtensions источника, а если и их нет — безопасный
-     * набор изображений.
+     * Пустой allowedFileTypes не означает «любое расширение»: берутся
+     * imageExtensions источника, а если и их нет — безопасный набор
+     * изображений. Исполняемые и разметочные расширения вычитаются всегда.
      *
      * @param array<string, mixed> $properties
      * @return list<string>
@@ -37,24 +50,30 @@ final class UploadFilePolicy
     public static function allowedExtensions(array $properties): array
     {
         $allowed = self::normalizeList($properties['allowedFileTypes'] ?? '');
-        if ($allowed !== []) {
-            return $allowed;
+        if ($allowed === []) {
+            $allowed = self::normalizeList($properties['imageExtensions'] ?? '');
+        }
+        if ($allowed === []) {
+            $allowed = self::DEFAULT_IMAGE_EXTENSIONS;
         }
 
-        $images = self::normalizeList($properties['imageExtensions'] ?? '');
-
-        return $images !== [] ? $images : self::DEFAULT_IMAGE_EXTENSIONS;
+        return array_values(array_diff($allowed, self::NEVER_ALLOWED_EXTENSIONS));
     }
 
     /**
      * Расширения, которые считаются изображениями.
+     *
+     * Пустой список у источника не должен отключать проверку размеров и
+     * превью: считаем изображениями безопасный набор по умолчанию.
      *
      * @param array<string, mixed> $properties
      * @return list<string>
      */
     public static function imageExtensions(array $properties): array
     {
-        return self::normalizeList($properties['imageExtensions'] ?? '');
+        $images = self::normalizeList($properties['imageExtensions'] ?? '');
+
+        return $images !== [] ? $images : self::DEFAULT_IMAGE_EXTENSIONS;
     }
 
     /**
@@ -88,10 +107,6 @@ final class UploadFilePolicy
      */
     private static function normalizeList(mixed $value): array
     {
-        if (is_array($value)) {
-            $value = implode(',', $value);
-        }
-
         $parts = array_map(
             static fn (string $part): string => strtolower(trim($part)),
             explode(',', (string) $value)
