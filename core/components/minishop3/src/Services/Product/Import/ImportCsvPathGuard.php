@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MiniShop3\Services\Product\Import;
 
+use MiniShop3\Utils\PathBoundary;
+
 /**
  * Resolves import CSV and gallery asset paths under MODX base (path traversal guard).
  */
@@ -31,21 +33,7 @@ final class ImportCsvPathGuard
             return null;
         }
 
-        $realBasePath = realpath(rtrim($basePath, '/\\') . DIRECTORY_SEPARATOR);
-        if ($realBasePath === false) {
-            return null;
-        }
-
-        $candidate = self::isAbsolutePath($file)
-            ? $file
-            : str_replace('//', '/', rtrim($basePath, '/\\') . '/' . ltrim($file, '/\\'));
-
-        $realPath = realpath($candidate);
-        if ($realPath === false || !str_starts_with($realPath, $realBasePath)) {
-            return null;
-        }
-
-        return $realPath;
+        return self::resolveUnderBase($file, $basePath);
     }
 
     /**
@@ -61,17 +49,21 @@ final class ImportCsvPathGuard
             return null;
         }
 
-        $realBasePath = realpath(rtrim($basePath, '/\\') . DIRECTORY_SEPARATOR);
-        if ($realBasePath === false) {
-            return null;
-        }
+        return self::resolveUnderBase($relativePath, $basePath);
+    }
 
-        $candidate = str_replace('//', '/', rtrim($basePath, '/\\') . '/' . ltrim($relativePath, '/\\'));
-        $realPath = realpath($candidate);
-        if ($realPath === false || !str_starts_with($realPath, $realBasePath) || !is_file($realPath)) {
-            return null;
-        }
+    /**
+     * Существующий файл под base: сравнение с разделителем, иначе соседний
+     * каталог с общим префиксом считался бы «внутри» (#924).
+     */
+    private static function resolveUnderBase(string $path, string $basePath): ?string
+    {
+        $candidate = self::isAbsolutePath($path)
+            ? $path
+            : str_replace('//', '/', rtrim($basePath, '/\\') . '/' . ltrim($path, '/\\'));
 
-        return $realPath;
+        $resolved = PathBoundary::resolveInside($candidate, rtrim($basePath, '/\\') . DIRECTORY_SEPARATOR);
+
+        return $resolved !== null && is_file($resolved) ? $resolved : null;
     }
 }
