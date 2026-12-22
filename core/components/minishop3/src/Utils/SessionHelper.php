@@ -30,6 +30,8 @@ class SessionHelper
     public static function regenerateId(): bool
     {
         if (session_status() !== PHP_SESSION_ACTIVE || headers_sent()) {
+            error_log('[MiniShop3] SessionHelper: cannot regenerate session id (inactive session or headers sent)');
+
             return false;
         }
 

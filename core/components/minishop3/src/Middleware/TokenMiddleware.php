@@ -84,7 +84,6 @@ class TokenMiddleware implements MiddlewareInterface
 
         // Cookie injection: make cookie token available via $_REQUEST for backward compat
         $cookieToken = CookieHelper::getTokenFromCookie();
-        $authFromCookie = !empty($cookieToken) && empty($_REQUEST['ms3_token']);
         if (!empty($cookieToken) && empty($_REQUEST['ms3_token'])) {
             $_REQUEST['ms3_token'] = $cookieToken;
         }
@@ -109,14 +108,19 @@ class TokenMiddleware implements MiddlewareInterface
         // Resolve token (middleware order; login bind uses getBindableTokenString)
         $token = TokenService::resolveTokenFromRequest();
 
+        // Реальный источник аутентификации: заголовок важнее cookie, а поле
+        // ms3_token в теле формы не должно маскировать cookie-аутентификацию.
+        $tokenFromCookie = $cookieToken !== ''
+            && $token === $cookieToken
+            && TokenService::resolveBearerOrLegacyHeader() === '';
+
         // If a token is present, always validate it (do not skip via session bypass).
         if (!empty($token)) {
             $resolved = $tokenService->resolveApiToken($token);
 
             if ($resolved['reason'] === 'ok') {
                 if (
-                    $authFromCookie
-                    && !$isPublic
+                    $tokenFromCookie
                     && !CsrfGuard::allowsCookieMutation(
                         (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'),
                         (string) ($_SERVER['HTTP_ORIGIN'] ?? ''),
