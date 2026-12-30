@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace MiniShop3\Utils;
 
 use MiniShop3\Model\msExtraField;
@@ -25,16 +27,26 @@ class ExtraFields
      *
      * @return void
      */
-    public function loadMap()
+    public function loadMap(): void
     {
-        if (!$fieldsMeta = $this->modx->cacheManager->get($this->cacheKey, $this->cacheOptions)) {
+        $cacheManager = $this->modx->cacheManager;
+        if (!is_object($cacheManager)) {
+            return;
+        }
+
+        $fieldsMeta = $cacheManager->get($this->cacheKey, $this->cacheOptions);
+
+        // A corrupted/empty cache file can make xPDO return a non-array scalar
+        // (e.g. int 1 from include of an empty file). Treat as a miss and rebuild,
+        // overwriting the damaged entry so the site recovers on its own (#1188).
+        if (!is_array($fieldsMeta)) {
             $fieldsMeta = [];
             $c = $this->modx->newQuery(msExtraField::class, ['active' => 1]);
             $fields = $this->modx->getIterator(msExtraField::class, $c);
             foreach ($fields as $field) {
                 $fieldsMeta[] = $this->getFieldInfo($field);
             }
-            $this->modx->cacheManager->add($this->cacheKey, $fieldsMeta, 0, $this->cacheOptions);
+            $cacheManager->set($this->cacheKey, $fieldsMeta, 0, $this->cacheOptions);
         }
 
         foreach ($fieldsMeta as $fieldMeta) {

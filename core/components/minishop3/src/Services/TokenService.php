@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace MiniShop3\Services;
 
 use MiniShop3\Model\msCustomer;
@@ -8,6 +10,7 @@ use MiniShop3\Services\Customer\CustomerAccess;
 use MiniShop3\Utils\CookieHelper;
 use MiniShop3\Utils\SessionHelper;
 use MODX\Revolution\modX;
+use xPDO\xPDO;
 
 /**
  * Service for secure token operations
@@ -470,11 +473,16 @@ class TokenService
             $ttl = (int)$this->modx->getOption('ms3_snippet_cache_ttl', null, 3600);
         }
 
+        $cacheManager = $this->modx->cacheManager;
+        if (!is_object($cacheManager)) {
+            return false;
+        }
+
         $options = [
-            \xPDO\xPDO::OPT_CACHE_KEY => 'minishop3/snippets',
+            xPDO::OPT_CACHE_KEY => 'minishop3/snippets',
         ];
 
-        $result = $this->modx->cacheManager->set($token, $data, $ttl, $options);
+        $result = $cacheManager->set($token, $data, $ttl, $options);
 
         if ($result) {
             $this->modx->log(
@@ -494,13 +502,21 @@ class TokenService
      */
     public function getSnippetData(string $token): ?array
     {
+        $cacheManager = $this->modx->cacheManager;
+        if (!is_object($cacheManager)) {
+            return null;
+        }
+
         $options = [
-            \xPDO\xPDO::OPT_CACHE_KEY => 'minishop3/snippets',
+            xPDO::OPT_CACHE_KEY => 'minishop3/snippets',
         ];
 
-        $data = $this->modx->cacheManager->get($token, $options);
+        $data = $cacheManager->get($token, $options);
 
-        return $data ?: null;
+        // A corrupted/empty cache file makes xPDO's include return int 1 (or another
+        // non-array scalar). Treat anything that is not a non-empty array as a miss
+        // so registerSnippet() rebuilds the cache instead of crashing (#1188).
+        return is_array($data) && $data !== [] ? $data : null;
     }
 
     /**
@@ -537,14 +553,19 @@ class TokenService
      */
     public function clearSnippetCache(?string $token = null): bool
     {
+        $cacheManager = $this->modx->cacheManager;
+        if (!is_object($cacheManager)) {
+            return false;
+        }
+
         $options = [
-            \xPDO\xPDO::OPT_CACHE_KEY => 'minishop3/snippets',
+            xPDO::OPT_CACHE_KEY => 'minishop3/snippets',
         ];
 
         if ($token !== null) {
-            return $this->modx->cacheManager->delete($token, $options);
+            return $cacheManager->delete($token, $options);
         } else {
-            return $this->modx->cacheManager->clean($options);
+            return $cacheManager->clean($options);
         }
     }
 
