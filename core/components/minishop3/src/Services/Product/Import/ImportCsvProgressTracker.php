@@ -37,8 +37,17 @@ final class ImportCsvProgressTracker
     {
         $cacheKey = 'import_progress_' . $importId;
 
-        return $modx->cacheManager->get($cacheKey, [
+        $cacheManager = $modx->cacheManager;
+        if (!is_object($cacheManager)) {
+            return null;
+        }
+
+        $data = $cacheManager->get($cacheKey, [
             xPDO::OPT_CACHE_KEY => 'minishop3',
         ]);
+
+        // A corrupted/empty cache file can make xPDO return a non-array scalar
+        // (e.g. int 1 from include of an empty file). Treat as a miss (#1188).
+        return is_array($data) && $data !== [] ? $data : null;
     }
 }
