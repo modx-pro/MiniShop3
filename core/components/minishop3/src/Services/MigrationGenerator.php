@@ -7,6 +7,11 @@ use MODX\Revolution\modX;
 
 class MigrationGenerator
 {
+    /**
+     * Phinx versions are exactly 14 digits YmdHis (AbstractMigration::validateVersion).
+     */
+    private const VERSION_PATTERN = '/^\d{14}$/';
+
     private modX $modx;
     private string $migrationsPath;
 
@@ -24,14 +29,14 @@ class MigrationGenerator
      */
     public function generateAddColumnMigration(msExtraField $field): string
     {
-        $timestamp = date('YmdHis');
+        $version = $this->uniqueVersion();
         $className = $this->generateClassName('Add', $field);
-        $fileName = $timestamp . '_' . $this->toSnakeCase($className) . '.php';
+        $fileName = $version . '_' . $this->toSnakeCase($className) . '.php';
         $filePath = $this->migrationsPath . $fileName;
 
         $template = $this->renderAddColumnTemplate($className, $field);
 
-        file_put_contents($filePath, $template);
+        $this->writeMigrationFile($filePath, $template);
 
         $this->modx->log(modX::LOG_LEVEL_INFO, "[MigrationGenerator] Created migration: {$fileName}");
 
@@ -43,18 +48,192 @@ class MigrationGenerator
      */
     public function generateDropColumnMigration(msExtraField $field): string
     {
-        $timestamp = date('YmdHis');
+        $version = $this->uniqueVersion();
         $className = $this->generateClassName('Drop', $field);
-        $fileName = $timestamp . '_' . $this->toSnakeCase($className) . '.php';
+        $fileName = $version . '_' . $this->toSnakeCase($className) . '.php';
         $filePath = $this->migrationsPath . $fileName;
 
         $template = $this->renderDropColumnTemplate($className, $field);
 
-        file_put_contents($filePath, $template);
+        $this->writeMigrationFile($filePath, $template);
 
         $this->modx->log(modX::LOG_LEVEL_INFO, "[MigrationGenerator] Created migration: {$fileName}");
 
         return $filePath;
+    }
+
+    /**
+     * Allocate a unique 14-digit Phinx version (Phinx requires a 14-digit
+     * version string; values are allocated as real YmdHis dates).
+     *
+     * Auto-generated migration files are deleted right after they run, so a
+     * same-second collision is not visible from the file list alone: the first
+     * version is already recorded in the Phinx log. Both the files and the log
+     * are checked, advancing the timestamp by whole seconds until free (#1193).
+     *
+     * @param string|null $start Internal/test seam: pinned YmdHis start; production callers pass null (current time).
+     */
+    public function uniqueVersion(?string $start = null): string
+    {
+        $version = $this->validVersionOrCurrent($start);
+
+        for ($attempt = 0; $attempt < 86400; $attempt++) {
+            if (!$this->migrationVersionExists($version)) {
+                return $version;
+            }
+
+            $date = \DateTimeImmutable::createFromFormat('!YmdHis', $version);
+            if ($date === false) {
+                $version = date('YmdHis');
+                continue;
+            }
+            $version = $date->modify('+1 second')->format('YmdHis');
+        }
+
+        throw new \RuntimeException('Unable to allocate a unique migration version after 86400 seconds');
+    }
+
+    private function isValidVersion(string $version): bool
+    {
+        return preg_match(self::VERSION_PATTERN, $version) === 1;
+    }
+
+    /**
+     * @return string A real YmdHis value: $start only when it round-trips as a date.
+     */
+    private function validVersionOrCurrent(?string $start): string
+    {
+        if ($start !== null && $this->isValidVersion($start)) {
+            $date = \DateTimeImmutable::createFromFormat('!YmdHis', $start);
+            if ($date !== false && $date->format('YmdHis') === $start) {
+                return $start;
+            }
+        }
+
+        return date('YmdHis');
+    }
+
+    /**
+     * Serialize generate -> migrate -> verify -> unlink sequences across requests (#1193).
+     *
+     * Phinx managers are not safe against one shared log table in parallel processes,
+     * and the version check-then-write has a race without an exclusive lock. The lock
+     * is released automatically when the returned closure is called or the process ends.
+     *
+     * @return callable():void
+     */
+    public function acquireMigrationLock(): callable
+    {
+        $lockPath = $this->migrationsPath . '.migration.lock';
+        $handle = @fopen($lockPath, 'c');
+        if ($handle === false) {
+            throw new \RuntimeException("Cannot open migration lock: {$lockPath}");
+        }
+
+        if (!flock($handle, LOCK_EX)) {
+            fclose($handle);
+            throw new \RuntimeException("Cannot acquire migration lock: {$lockPath}");
+        }
+
+        return static function () use ($handle): void {
+            flock($handle, LOCK_UN);
+            fclose($handle);
+        };
+    }
+
+    /**
+     * Move a failed/retained migration out of Phinx's non-recursive *.php scan.
+     *
+     * A retained .php with a deterministic class name makes every later migrate()
+     * fail (duplicate migration/class; pending failed version blocks the queue).
+     * The .retained suffix preserves the bytes for manual recovery while hiding
+     * the file from Phinx (#1193). Returns the retained absolute path.
+     */
+    public function quarantineMigrationFile(string $filePath): string
+    {
+        if (!is_file($filePath)) {
+            return $filePath;
+        }
+
+        $target = $filePath . '.retained';
+        $suffix = 1;
+        while (file_exists($target)) {
+            $target = $filePath . '.' . $suffix . '.retained';
+            $suffix++;
+        }
+
+        if (!@rename($filePath, $target)) {
+            // Last resort: keep the bytes but make the file invisible to *.php scan.
+            $fallback = $filePath . '.retained';
+            if (@file_put_contents($fallback, (string) file_get_contents($filePath)) !== false) {
+                @unlink($filePath);
+                return $fallback;
+            }
+
+            throw new \RuntimeException("Cannot quarantine migration file: {$filePath}");
+        }
+
+        return $target;
+    }
+
+    /**
+     * Whether a version is already occupied by a file or an applied migration.
+     */
+    private function migrationVersionExists(string $version): bool
+    {
+        return $this->migrationFileExists($version) || $this->appliedVersionExists($version);
+    }
+
+    private function migrationFileExists(string $version): bool
+    {
+        $matches = glob($this->migrationsPath . $version . '_*.php');
+
+        return $matches !== false && $matches !== [];
+    }
+
+    /**
+     * Phinx metadata table name; must stay identical to $migrationTable in phinx.php.
+     */
+    private function migrationLogTable(): string
+    {
+        $prefix = (string) $this->modx->getOption('table_prefix', null, '');
+
+        return str_replace('`', '', $prefix . 'ms3_migrations');
+    }
+
+    /**
+     * Check the Phinx log because generated files are removed after apply (#1193).
+     * Fail open (return false) when the log/table is unavailable: a missing log
+     * must not block field creation, while file collisions are still detected.
+     */
+    protected function appliedVersionExists(string $version): bool
+    {
+        if (!$this->isValidVersion($version)) {
+            return false;
+        }
+
+        try {
+            $table = $this->migrationLogTable();
+            $stmt = $this->modx->query(
+                "SELECT version FROM `{$table}` WHERE version = '{$version}' LIMIT 1"
+            );
+
+            if ($stmt === false) {
+                return false;
+            }
+
+            return (bool) $stmt->fetchColumn();
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    private function writeMigrationFile(string $filePath, string $template): void
+    {
+        $written = @file_put_contents($filePath, $template);
+        if ($written === false) {
+            throw new \RuntimeException("Failed to write migration file: {$filePath}");
+        }
     }
 
     /**
