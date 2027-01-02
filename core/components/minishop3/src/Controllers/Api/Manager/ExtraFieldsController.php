@@ -71,6 +71,27 @@ class ExtraFieldsController
     }
 
     /**
+     * GET /api/mgr/extra-fields/{id}/combo-options
+     */
+    public function getComboOptions(array $params = []): array
+    {
+        $id = (int)($params['id'] ?? 0);
+        if (!$id) {
+            return Response::error('Field ID is required', HttpStatus::BAD_REQUEST)->getData();
+        }
+        try {
+            $options = $this->service->resolveExtraFieldComboOptions($id);
+            return Response::success([
+                'results' => $options,
+                'total' => count($options),
+            ])->getData();
+        } catch (\Exception $e) {
+            $this->logError($e);
+            return Response::error('Failed to load combo options', HttpStatus::INTERNAL_SERVER_ERROR)->getData();
+        }
+    }
+
+    /**
      * POST /api/mgr/extra-fields
      */
     public function create(): array

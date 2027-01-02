@@ -1,6 +1,6 @@
 <script setup>
 import { useLexicon } from '@vuetools/useLexicon'
-import { Button, Card, Checkbox, Column, ConfirmDialog, DataTable, Dialog, Fieldset, InputText, Select, Tag, Textarea, Toast, useConfirm, useToast } from 'primevue'
+import { Button, Card, Checkbox, Column, ConfirmDialog, DataTable, Dialog, Fieldset, InputNumber, InputText, Select, Tag, Textarea, Toast, useConfirm, useToast } from 'primevue'
 import { computed, onMounted, ref, watch } from 'vue'
 
 import request from '../request.js'
@@ -52,7 +52,79 @@ const fieldForm = ref({
   select_options: '',
   repeater_config: defaultRepeaterConfig(),
   key_value_config: defaultKeyValueConfig(),
+  combo_source_type: 'static',
+  combo_class: '',
+  combo_value_field: 'id',
+  combo_label_field: 'name',
+  combo_label_template: '',
+  combo_where: '',
+  combo_sort: '',
+  combo_limit: 500,
 })
+
+function defaultComboModelForm() {
+  return {
+    combo_source_type: 'static',
+    combo_class: '',
+    combo_value_field: 'id',
+    combo_label_field: 'name',
+    combo_label_template: '',
+    combo_where: '',
+    combo_sort: '',
+    combo_limit: 500,
+  }
+}
+
+function parseComboConfig(raw) {
+  if (!raw) return null
+  if (typeof raw === 'object') return raw
+  try {
+    return JSON.parse(raw)
+  } catch {
+    return null
+  }
+}
+
+function comboFormFromConfig(raw) {
+  const cfg = parseComboConfig(raw)
+  const source = cfg?.source
+  if (!source || source.type !== 'model') return defaultComboModelForm()
+  return {
+    combo_source_type: 'model',
+    combo_class: source.class || '',
+    combo_value_field: source.valueField || 'id',
+    combo_label_field: source.labelField || 'name',
+    combo_label_template: source.labelTemplate || '',
+    combo_where: source.where ? JSON.stringify(source.where, null, 2) : '',
+    combo_sort: source.sort ? JSON.stringify(source.sort, null, 2) : '',
+    combo_limit: source.limit ?? 500,
+  }
+}
+
+function buildComboConfigFromForm(form) {
+  if (form.xtype !== 'ms3-combo-select' || form.combo_source_type !== 'model') return null
+  let where = {}
+  let sort = {}
+  if (String(form.combo_where || '').trim()) where = JSON.parse(form.combo_where)
+  if (String(form.combo_sort || '').trim()) sort = JSON.parse(form.combo_sort)
+  const source = {
+    type: 'model',
+    class: String(form.combo_class || '').trim(),
+    valueField: String(form.combo_value_field || 'id').trim() || 'id',
+    labelField: String(form.combo_label_field || 'name').trim() || 'name',
+    where,
+    sort,
+    limit: Number(form.combo_limit || 500),
+  }
+  const tpl = String(form.combo_label_template || '').trim()
+  if (tpl) source.labelTemplate = tpl
+  return JSON.stringify({ source })
+}
+
+const comboSourceOptions = computed(() => [
+  { label: _('ms3_vue_combo_source_static'), value: 'static' },
+  { label: _('ms3_vue_combo_source_model'), value: 'model' },
+])
 
 /**
  * Available model classes (only models with their own ms3_* table; no modResource STI).
@@ -232,6 +304,7 @@ function openCreateDialog() {
     select_options: '',
     repeater_config: defaultRepeaterConfig(),
     key_value_config: defaultKeyValueConfig(),
+    ...defaultComboModelForm(),
   }
 
   dialogVisible.value = true
@@ -264,6 +337,7 @@ function openEditDialog(field) {
     select_options: field.select_options || '',
     repeater_config: parseRepeaterConfig(field.repeater_config),
     key_value_config: parseKeyValueConfig(field.key_value_config),
+    ...comboFormFromConfig(field.combo_config),
   }
 
   dialogVisible.value = true
@@ -325,6 +399,19 @@ async function createField() {
     }
 
     // Convert null from string to boolean
+    let comboConfig = null
+    try {
+      comboConfig = buildComboConfigFromForm(fieldForm.value)
+    } catch (e) {
+      toast.add({
+        severity: 'warn',
+        summary: _('ms3_vue_validation'),
+        detail: _('ms3_vue_combo_config_invalid_json'),
+        life: 4000,
+      })
+      return
+    }
+
     const payload = {
       ...fieldForm.value,
       null:
@@ -337,9 +424,22 @@ async function createField() {
         fieldForm.value.active === 1,
       repeater_config: isRepeaterField.value ? buildRepeaterConfigPayload() : '',
       key_value_config: isKeyValueField.value ? encodeKeyValueConfig(fieldForm.value.key_value_config) : '',
+      select_options:
+        fieldForm.value.xtype === 'ms3-combo-select' && fieldForm.value.combo_source_type !== 'model'
+          ? fieldForm.value.select_options
+          : '',
+      combo_config: comboConfig,
     }
 
     delete payload.id
+    delete payload.combo_source_type
+    delete payload.combo_class
+    delete payload.combo_value_field
+    delete payload.combo_label_field
+    delete payload.combo_label_template
+    delete payload.combo_where
+    delete payload.combo_sort
+    delete payload.combo_limit
 
     const response = await request.post('/api/mgr/extra-fields', payload)
 
@@ -377,6 +477,19 @@ async function updateField() {
     }
 
     // Send only editable fields (metadata)
+    let comboConfig = null
+    try {
+      comboConfig = buildComboConfigFromForm(fieldForm.value)
+    } catch (e) {
+      toast.add({
+        severity: 'warn',
+        summary: _('ms3_vue_validation'),
+        detail: _('ms3_vue_combo_config_invalid_json'),
+        life: 4000,
+      })
+      return
+    }
+
     const payload = {
       label: fieldForm.value.label || '',
       description: fieldForm.value.description || '',
@@ -386,7 +499,10 @@ async function updateField() {
         fieldForm.value.active === 'true' ||
         fieldForm.value.active === 1,
       select_options:
-        fieldForm.value.xtype === 'ms3-combo-select' ? fieldForm.value.select_options : '',
+        fieldForm.value.xtype === 'ms3-combo-select' && fieldForm.value.combo_source_type !== 'model'
+          ? fieldForm.value.select_options
+          : '',
+      combo_config: comboConfig,
       repeater_config: isRepeaterField.value ? buildRepeaterConfigPayload() : '',
       key_value_config: isKeyValueField.value ? encodeKeyValueConfig(fieldForm.value.key_value_config) : '',
     }
@@ -724,17 +840,65 @@ onMounted(() => {
             </div>
 
             <!-- Dropdown options (only for ms3-combo-select) -->
-            <div v-if="fieldForm.xtype === 'ms3-combo-select'" class="field col-12">
-              <label for="field-select-options">{{ _('ms3_vue_select_options_label') }}</label>
-              <Textarea
-                id="field-select-options"
-                v-model="fieldForm.select_options"
-                :placeholder="_('ms3_vue_select_options_placeholder')"
-                rows="5"
-                class="w-full"
-              />
-              <small class="text-500">{{ _('ms3_vue_select_options_help') }}</small>
-            </div>
+            <template v-if="fieldForm.xtype === 'ms3-combo-select'">
+              <div class="field col-12">
+                <label for="field-combo-source">{{ _('ms3_vue_combo_source_label') }}</label>
+                <Select
+                  id="field-combo-source"
+                  v-model="fieldForm.combo_source_type"
+                  :options="comboSourceOptions"
+                  option-label="label"
+                  option-value="value"
+                  class="w-full"
+                />
+                <small class="text-500">{{ _('ms3_vue_combo_source_help') }}</small>
+              </div>
+
+              <div v-if="fieldForm.combo_source_type === 'static'" class="field col-12">
+                <label for="field-select-options">{{ _('ms3_vue_select_options_label') }}</label>
+                <Textarea
+                  id="field-select-options"
+                  v-model="fieldForm.select_options"
+                  :placeholder="_('ms3_vue_select_options_placeholder')"
+                  rows="5"
+                  class="w-full"
+                />
+                <small class="text-500">{{ _('ms3_vue_select_options_help') }}</small>
+              </div>
+
+              <template v-else>
+                <div class="field col-12">
+                  <label for="field-combo-class">{{ _('ms3_vue_combo_class_label') }}</label>
+                  <InputText id="field-combo-class" v-model="fieldForm.combo_class" class="w-full" placeholder="MiniShop3\Model\msVendor" />
+                  <small class="text-500">{{ _('ms3_vue_combo_class_help') }}</small>
+                </div>
+                <div class="field col-6">
+                  <label for="field-combo-value">{{ _('ms3_vue_combo_value_field_label') }}</label>
+                  <InputText id="field-combo-value" v-model="fieldForm.combo_value_field" class="w-full" placeholder="id" />
+                </div>
+                <div class="field col-6">
+                  <label for="field-combo-label">{{ _('ms3_vue_combo_label_field_label') }}</label>
+                  <InputText id="field-combo-label" v-model="fieldForm.combo_label_field" class="w-full" placeholder="name" />
+                </div>
+                <div class="field col-12">
+                  <label for="field-combo-template">{{ _('ms3_vue_combo_label_template_label') }}</label>
+                  <InputText id="field-combo-template" v-model="fieldForm.combo_label_template" class="w-full" placeholder="{first_name} {last_name}" />
+                  <small class="text-500">{{ _('ms3_vue_combo_label_template_help') }}</small>
+                </div>
+                <div class="field col-12">
+                  <label for="field-combo-where">{{ _('ms3_vue_combo_where_label') }}</label>
+                  <Textarea id="field-combo-where" v-model="fieldForm.combo_where" rows="2" class="w-full" placeholder='{"active":1}' />
+                </div>
+                <div class="field col-6">
+                  <label for="field-combo-sort">{{ _('ms3_vue_combo_sort_label') }}</label>
+                  <Textarea id="field-combo-sort" v-model="fieldForm.combo_sort" rows="2" class="w-full" placeholder='{"name":"ASC"}' />
+                </div>
+                <div class="field col-6">
+                  <label for="field-combo-limit">{{ _('ms3_vue_combo_limit_label') }}</label>
+                  <InputNumber id="field-combo-limit" v-model="fieldForm.combo_limit" class="w-full" :min="1" :max="500" />
+                </div>
+              </template>
+            </template>
 
             <!-- Repeater schema -->
             <div v-if="isRepeaterField" class="field col-12">

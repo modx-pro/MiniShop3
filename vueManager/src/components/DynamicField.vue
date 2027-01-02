@@ -257,6 +257,7 @@ import { computed, ref, watch } from 'vue'
 import { fieldHtmlId as buildFieldHtmlId } from '../utils/fieldHtmlId.js'
 import { formatLocalDateYmd } from '../utils/formatLocalDateYmd.js'
 import { getKeyValueConfigFromField, serializeKeyValueForPost } from '../utils/keyValueField.js'
+import request from '../request.js'
 import { getRepeaterConfigFromField } from '../utils/repeaterField.js'
 import { DATEFIELD_XTYPE, parseDateFieldValue, parseStructuredExtraFieldValue } from '../utils/structuredExtraField.js'
 import AutocompleteCombo from './AutocompleteCombo.vue'
@@ -349,7 +350,35 @@ const isExtJSComboField = computed(() => {
   return props.fieldConfig.xtype.startsWith('ms3-combo-')
 })
 
+const remoteSelectOptions = ref(null)
+const remoteSelectLoading = ref(false)
+const remoteSelectLoadedFor = ref(null)
+
+const comboConfig = computed(() => {
+  const raw = props.fieldConfig.config?.combo_config || props.fieldConfig.combo_config
+  if (!raw) return null
+  if (typeof raw === 'object') return raw
+  try {
+    return JSON.parse(raw)
+  } catch {
+    return null
+  }
+})
+
+const hasModelSource = computed(() => comboConfig.value?.source?.type === 'model')
+
+const resolvedSelectOptions = computed(() => {
+  const resolved =
+    props.fieldConfig.config?.resolved_options ||
+    props.fieldConfig.resolved_options ||
+    props.fieldConfig.config?.options
+  return Array.isArray(resolved) ? resolved : null
+})
+
 const selectOptions = computed(() => {
+  if (resolvedSelectOptions.value) return resolvedSelectOptions.value
+  if (hasModelSource.value && Array.isArray(remoteSelectOptions.value)) return remoteSelectOptions.value
+
   const optionsString =
     props.fieldConfig.config?.select_options || props.fieldConfig.select_options || ''
   if (!optionsString) return []
@@ -365,6 +394,40 @@ const selectOptions = computed(() => {
       return { value: line.trim(), label: line.trim() }
     })
 })
+
+async function loadModelSelectOptions() {
+  const fieldId =
+    props.fieldConfig.fieldId ||
+    props.fieldConfig.config?.extra_field_id ||
+    props.fieldConfig.extra_field_id
+  if (!hasModelSource.value || !fieldId || remoteSelectLoading.value) return
+  if (remoteSelectLoadedFor.value === String(fieldId)) return
+
+  remoteSelectLoading.value = true
+  remoteSelectOptions.value = null
+  try {
+    const response = await request.get(`/api/mgr/extra-fields/${fieldId}/combo-options`)
+    const data = response?.results ?? response?.data?.results ?? []
+    remoteSelectOptions.value = Array.isArray(data) ? data : []
+    remoteSelectLoadedFor.value = String(fieldId)
+  } catch (e) {
+    console.warn('[DynamicField] Failed to load combo options', e)
+    remoteSelectOptions.value = []
+    // leave remoteSelectLoadedFor unset so a remount/field change can retry
+  } finally {
+    remoteSelectLoading.value = false
+  }
+}
+
+watch(
+  [hasModelSource, () => props.fieldConfig.fieldId || props.fieldConfig.config?.extra_field_id || props.fieldConfig.extra_field_id],
+  () => {
+    if (hasModelSource.value && !resolvedSelectOptions.value) {
+      loadModelSelectOptions()
+    }
+  },
+  { immediate: true }
+)
 
 const repeaterConfig = computed(() => getRepeaterConfigFromField(props.fieldConfig))
 const keyValueConfig = computed(() => getKeyValueConfigFromField(props.fieldConfig))

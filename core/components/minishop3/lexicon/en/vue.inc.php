@@ -171,6 +171,20 @@ $_lang['ms3_vue_xtype_datefield'] = 'Date';
 $_lang['ms3_vue_select_options_label'] = 'List Options';
 $_lang['ms3_vue_select_options_placeholder'] = "value1==First option\nvalue2==Second option\nvalue3==Third option";
 $_lang['ms3_vue_select_options_help'] = 'Format: value==label (one per line). If label is not specified, the value will be used.';
+$_lang['ms3_vue_combo_source_label'] = 'Options source';
+$_lang['ms3_vue_combo_source_help'] = 'Static list or options loaded from an xPDO model.';
+$_lang['ms3_vue_combo_source_static'] = 'Static list';
+$_lang['ms3_vue_combo_source_model'] = 'From model';
+$_lang['ms3_vue_combo_class_label'] = 'Model class';
+$_lang['ms3_vue_combo_class_help'] = 'Full xPDO model PHP class, e.g. MiniShop3\\Model\\msVendor.';
+$_lang['ms3_vue_combo_value_field_label'] = 'Value field';
+$_lang['ms3_vue_combo_label_field_label'] = 'Label field';
+$_lang['ms3_vue_combo_label_template_label'] = 'Label template (optional)';
+$_lang['ms3_vue_combo_label_template_help'] = 'Use placeholders like {name} or {first_name} {last_name}.';
+$_lang['ms3_vue_combo_where_label'] = 'Where filter (JSON)';
+$_lang['ms3_vue_combo_sort_label'] = 'Sort (JSON)';
+$_lang['ms3_vue_combo_limit_label'] = 'Limit';
+$_lang['ms3_vue_combo_config_invalid_json'] = 'Invalid JSON in source settings (where/sort).';
 
 // Repeater field
 $_lang['ms3_vue_repeater_schema_label'] = 'Repeater schema';

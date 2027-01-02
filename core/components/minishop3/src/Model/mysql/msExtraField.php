@@ -125,6 +125,11 @@ class msExtraField extends \MiniShop3\Model\msExtraField
                 'phptype' => 'string',
                 'null' => true,
             ],
+            'combo_config' => [
+                'dbtype' => 'text',
+                'phptype' => 'string',
+                'null' => true,
+            ],
             'repeater_config' => [
                 'dbtype' => 'text',
                 'phptype' => 'string',

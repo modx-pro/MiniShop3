@@ -41,6 +41,11 @@ class ExtraFieldsService
             return $keyValueError;
         }
 
+        $comboError = $this->normalizeComboSelectData($data);
+        if ($comboError !== null) {
+            return $comboError;
+        }
+
         $validation = $this->validateFieldData($data);
         if (!$validation['success']) {
             return $validation;
@@ -336,8 +341,9 @@ class ExtraFieldsService
         $productField = $this->modx->newObject(msProductField::class);
 
         $config = null;
-        if ($extraField->get('xtype') === 'ms3-combo-select' && $extraField->get('select_options')) {
-            $config = ['select_options' => $extraField->get('select_options')];
+        if ($extraField->get('xtype') === 'ms3-combo-select') {
+            $selectConfig = $this->buildComboSelectConfig($extraField);
+            $config = !empty($selectConfig) ? $selectConfig : null;
         } elseif ($extraField->get('xtype') === RepeaterFieldService::XTYPE && $extraField->get('repeater_config')) {
             $config = [
                 'repeater_config' => $this->getRepeaterFieldService()->parseConfig(
@@ -414,6 +420,15 @@ class ExtraFieldsService
             }
             $data['key_value_config'] = $keyValuePayload['key_value_config'] ?? null;
         }
+        if (($data['xtype'] ?? $field->get('xtype')) === 'ms3-combo-select') {
+            $comboPayload = array_merge($field->toArray(), $data);
+            $comboError = $this->normalizeComboSelectData($comboPayload);
+            if ($comboError !== null) {
+                return $comboError;
+            }
+            $data['select_options'] = $comboPayload['select_options'] ?? null;
+            $data['combo_config'] = $comboPayload['combo_config'] ?? null;
+        }
 
         $allowedFields = [
             'label',
@@ -421,6 +436,7 @@ class ExtraFieldsService
             'xtype',
             'active',
             'select_options',
+            'combo_config',
             'repeater_config',
             'key_value_config',
         ];
@@ -429,7 +445,7 @@ class ExtraFieldsService
         //   - `description`, `select_options` (optional text/json): null = clear
         //   - `label`, `xtype`, `active` (required for rendering): null skipped — a partial
         //     payload with `xtype: null` would silently break the field's UI.
-        $nullClearable = ['description', 'select_options', 'repeater_config', 'key_value_config'];
+        $nullClearable = ['description', 'select_options', 'combo_config', 'repeater_config', 'key_value_config'];
 
         foreach ($allowedFields as $fieldName) {
             if (!array_key_exists($fieldName, $data)) {
@@ -449,6 +465,10 @@ class ExtraFieldsService
         }
         if ($field->get('xtype') !== KeyValueFieldService::XTYPE) {
             $field->set('key_value_config', null);
+        }
+        if ($field->get('xtype') !== 'ms3-combo-select') {
+            $field->set('select_options', null);
+            $field->set('combo_config', null);
         }
 
         if (!$field->save()) {
@@ -488,7 +508,17 @@ class ExtraFieldsService
             // Update config for ms3-combo-select
             $config = $productField->get('config') ?: [];
             if ($extraField->get('xtype') === 'ms3-combo-select') {
-                $config['select_options'] = $extraField->get('select_options') ?: '';
+                $selectConfig = $this->buildComboSelectConfig($extraField);
+                if (array_key_exists('select_options', $selectConfig)) {
+                    $config['select_options'] = $selectConfig['select_options'];
+                } else {
+                    unset($config['select_options']);
+                }
+                if (array_key_exists('combo_config', $selectConfig)) {
+                    $config['combo_config'] = $selectConfig['combo_config'];
+                } else {
+                    unset($config['combo_config']);
+                }
                 unset($config['repeater_config'], $config['key_value_config']);
             } elseif ($extraField->get('xtype') === RepeaterFieldService::XTYPE) {
                 $config['repeater_config'] = $this->getRepeaterFieldService()->parseConfig(
@@ -535,6 +565,336 @@ class ExtraFieldsService
         }
 
         $this->modx->log(modX::LOG_LEVEL_INFO, "[ExtraFieldsService] Deleted msProductField: {$fieldName}");
+    }
+
+    /**
+     * Normalize and validate ms3-combo-select source configuration.
+     *
+     * @param array<string, mixed> $data
+     * @return array{success: false, message: string}|null
+     */
+    private function normalizeComboSelectData(array &$data): ?array
+    {
+        if (($data['xtype'] ?? '') !== 'ms3-combo-select') {
+            if (array_key_exists('combo_config', $data)) {
+                $data['combo_config'] = null;
+            }
+            if (($data['xtype'] ?? '') !== 'ms3-combo-select' && array_key_exists('select_options', $data)) {
+                // keep select_options only for combo-select
+                $data['select_options'] = null;
+            }
+            return null;
+        }
+
+        $sourceType = 'static';
+        $rawConfig = $data['combo_config'] ?? null;
+        $config = $this->parseComboConfig($rawConfig);
+        if ($rawConfig !== null && $rawConfig !== '' && $config === null) {
+            return ['success' => false, 'message' => 'Invalid combo_config JSON'];
+        }
+
+        $configArr = is_array($config) ? $config : [];
+        if (is_array($configArr['source'] ?? null)) {
+            $sourceType = (string) ($configArr['source']['type'] ?? 'static');
+        }
+
+        if ($sourceType === '' || $sourceType === 'static') {
+            $data['combo_config'] = null;
+            if (isset($data['select_options']) && is_array($data['select_options'])) {
+                $data['select_options'] = json_encode($data['select_options'], JSON_UNESCAPED_UNICODE);
+            }
+            return null;
+        }
+
+        if ($sourceType !== 'model') {
+            return ['success' => false, 'message' => 'Unsupported combo source type: ' . $sourceType];
+        }
+
+        $source = $configArr['source'];
+        $class = (string) ($source['class'] ?? '');
+        if ($class === '' || !class_exists($class) || !is_subclass_of($class, \xPDO\Om\xPDOObject::class)) {
+            return ['success' => false, 'message' => 'Invalid combo source class'];
+        }
+
+        $valueField = $this->sanitizeFieldName((string) ($source['valueField'] ?? 'id'));
+        $labelField = $this->sanitizeFieldName((string) ($source['labelField'] ?? 'name'));
+        if ($valueField === null || $labelField === null) {
+            return ['success' => false, 'message' => 'Invalid combo source field name'];
+        }
+
+        $labelTemplate = $source['labelTemplate'] ?? null;
+        if ($labelTemplate !== null && !is_string($labelTemplate)) {
+            return ['success' => false, 'message' => 'Invalid combo labelTemplate'];
+        }
+
+        $where = $source['where'] ?? [];
+        if (!is_array($where) || !$this->isSafeWhere($where)) {
+            return ['success' => false, 'message' => 'Invalid combo where filter'];
+        }
+
+        $sort = $source['sort'] ?? [];
+        if (!is_array($sort)) {
+            return ['success' => false, 'message' => 'Invalid combo sort'];
+        }
+        $normalizedSort = [];
+        foreach ($sort as $field => $dir) {
+            $safeField = $this->sanitizeFieldName((string) $field);
+            $dirValue = strtoupper(is_string($dir) ? $dir : 'ASC');
+            if ($safeField === null || !in_array($dirValue, ['ASC', 'DESC'], true)) {
+                return ['success' => false, 'message' => 'Invalid combo sort'];
+            }
+            $normalizedSort[$safeField] = $dirValue;
+        }
+
+        $limit = (int) ($source['limit'] ?? 500);
+        if ($limit < 1) {
+            $limit = 1;
+        }
+        if ($limit > 500) {
+            $limit = 500;
+        }
+
+        $normalized = [
+            'source' => [
+                'type' => 'model',
+                'class' => $class,
+                'valueField' => $valueField,
+                'labelField' => $labelField,
+                'where' => $where,
+                'sort' => $normalizedSort,
+                'limit' => $limit,
+            ],
+        ];
+        if (is_string($labelTemplate) && trim($labelTemplate) !== '') {
+            $normalized['source']['labelTemplate'] = $labelTemplate;
+        }
+
+        $data['combo_config'] = json_encode($normalized, JSON_UNESCAPED_UNICODE);
+        $data['select_options'] = null;
+        return null;
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function parseComboConfig(mixed $value): ?array
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+        if (is_array($value)) {
+            return $value;
+        }
+        if (!is_string($value)) {
+            return null;
+        }
+        $decoded = json_decode($value, true);
+        return is_array($decoded) ? $decoded : null;
+    }
+
+    private function sanitizeFieldName(string $field): ?string
+    {
+        $field = trim($field);
+        if ($field === '' || preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $field) !== 1) {
+            return null;
+        }
+        return $field;
+    }
+
+    /**
+     * Validate stored source before runtime resolution (defense against tampered DB rows).
+     *
+     * @param array<string,mixed> $source
+     * @return array<string,mixed>|null
+     */
+    private function normalizeComboSourceForResolve(array $source): ?array
+    {
+        if (($source['type'] ?? '') !== 'model') {
+            return $source;
+        }
+
+        $class = (string) ($source['class'] ?? '');
+        if ($class === '' || !class_exists($class) || !is_subclass_of($class, \xPDO\Om\xPDOObject::class)) {
+            return null;
+        }
+
+        $denied = [
+            'MODX\\Revolution\\modUser',
+            'MODX\\Revolution\\modUserProfile',
+            'MODX\\Revolution\\modUserSetting',
+            'MODX\\Revolution\\modUserMessage',
+            'MODX\\Revolution\\modUserGroupMember',
+            'MODX\\Revolution\\modUserGroupRole',
+            'MODX\\Revolution\\modSession',
+            'MODX\\Revolution\\modDbRegisterQueue',
+            'MODX\\Revolution\\Registry\\modDbRegisterQueue',
+            'modUser',
+            'modUserProfile',
+        ];
+        if (in_array($class, $denied, true)) {
+            return null;
+        }
+
+        $valueField = $this->sanitizeFieldName((string) ($source['valueField'] ?? 'id'));
+        $labelField = $this->sanitizeFieldName((string) ($source['labelField'] ?? 'name'));
+        if ($valueField === null || $labelField === null) {
+            return null;
+        }
+
+        $where = $source['where'] ?? [];
+        if (!is_array($where) || !$this->isSafeWhere($where)) {
+            return null;
+        }
+
+        $sort = $source['sort'] ?? [];
+        if (!is_array($sort)) {
+            return null;
+        }
+        $normalizedSort = [];
+        foreach ($sort as $field => $dir) {
+            $safeField = $this->sanitizeFieldName((string) $field);
+            $dirValue = strtoupper(is_string($dir) ? $dir : 'ASC');
+            if ($safeField === null || !in_array($dirValue, ['ASC', 'DESC'], true)) {
+                return null;
+            }
+            $normalizedSort[$safeField] = $dirValue;
+        }
+
+        $limit = (int) ($source['limit'] ?? 500);
+        if ($limit < 1) {
+            $limit = 1;
+        }
+        if ($limit > 500) {
+            $limit = 500;
+        }
+
+        $normalized = [
+            'type' => 'model',
+            'class' => $class,
+            'valueField' => $valueField,
+            'labelField' => $labelField,
+            'where' => $where,
+            'sort' => $normalizedSort,
+            'limit' => $limit,
+        ];
+        $labelTemplate = $source['labelTemplate'] ?? null;
+        if (is_string($labelTemplate) && trim($labelTemplate) !== '') {
+            $normalized['labelTemplate'] = $labelTemplate;
+        }
+        return $normalized;
+    }
+
+    /**
+     * Allow only simple scalar/array where structures (no raw SQL snippets).
+     */
+    private function isSafeWhere(array $where): bool
+    {
+        foreach ($where as $key => $value) {
+            if (is_string($key)) {
+                if (preg_match('/^[A-Za-z_][A-Za-z0-9_.:`-]*$/', $key) !== 1) {
+                    return false;
+                }
+            }
+            // int keys are allowed (list-style where fragments).
+
+            if (is_array($value)) {
+                if (!$this->isSafeWhere($value)) {
+                    return false;
+                }
+                continue;
+            }
+            if (!is_scalar($value) && $value !== null) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function buildComboSelectConfig(msExtraField $extraField): array
+    {
+        $config = [];
+        $selectOptions = $extraField->get('select_options');
+        if (is_string($selectOptions) && $selectOptions !== '') {
+            $config['select_options'] = $selectOptions;
+        }
+        $comboConfig = $this->parseComboConfig($extraField->get('combo_config'));
+        if ($comboConfig !== null) {
+            $config['combo_config'] = $comboConfig;
+        }
+        if ($extraField->get('id')) {
+            $config['extra_field_id'] = (int) $extraField->get('id');
+        }
+        return $config;
+    }
+
+    /**
+     * Resolve options for an extra field's combo_config.
+     *
+     * @return list<array{value:mixed,label:string}>
+     */
+    public function resolveExtraFieldComboOptions(int $id): array
+    {
+        $field = $this->modx->getObject(msExtraField::class, $id);
+        if (!$field) {
+            return [];
+        }
+        return $this->resolveComboOptionsForField($field);
+    }
+
+    /**
+     * @return list<array{value:mixed,label:string}>
+     */
+    public function resolveComboOptionsForField(msExtraField $field): array
+    {
+        $config = $this->parseComboConfig($field->get('combo_config'));
+        $source = is_array($config) && is_array($config['source'] ?? null) ? $config['source'] : null;
+        if (!$source) {
+            return [];
+        }
+        $normalized = $this->normalizeComboSourceForResolve($source);
+        if ($normalized === null) {
+            return [];
+        }
+        // Reuse ComboConfigManager resolver (model/static) after normalization.
+        /** @var \MiniShop3\Services\ComboConfigManager $combo */
+        $combo = $this->modx->services->get('ms3_combo_config_manager');
+        if (!$combo) {
+            return [];
+        }
+        $options = $combo->resolveSelectOptions($normalized);
+        return is_array($options) ? array_values($options) : [];
+    }
+
+    /**
+     * Enrich field array with resolved combo options when combo_config is model-backed.
+     *
+     * @param array<string,mixed> $field
+     * @return array<string,mixed>
+     */
+    public function enrichFieldWithResolvedOptions(array $field): array
+    {
+        $config = $this->parseComboConfig($field['combo_config'] ?? null);
+        $source = is_array($config) && is_array($config['source'] ?? null) ? $config['source'] : null;
+        if (($field['xtype'] ?? '') !== 'ms3-combo-select' || !$source || ($source['type'] ?? '') !== 'model') {
+            return $field;
+        }
+        try {
+            $normalized = $this->normalizeComboSourceForResolve($source);
+            if ($normalized === null) {
+                $field['resolved_options'] = [];
+                return $field;
+            }
+            /** @var \MiniShop3\Services\ComboConfigManager $combo */
+            $combo = $this->modx->services->get('ms3_combo_config_manager');
+            $field['resolved_options'] = $combo ? array_values($combo->resolveSelectOptions($normalized)) : [];
+        } catch (\Throwable $e) {
+            $this->modx->log(modX::LOG_LEVEL_WARN, '[ExtraFieldsService] combo resolve failed: ' . $e->getMessage());
+            $field['resolved_options'] = [];
+        }
+        return $field;
     }
 
     /**

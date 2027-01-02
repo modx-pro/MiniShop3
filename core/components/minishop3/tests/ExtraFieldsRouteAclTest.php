@@ -53,14 +53,18 @@ $extractRouteGroups = static function (string $src, string $path): array {
 
         $body = substr($src, $braceStart + 1, $closedAt - $braceStart - 1);
         $perm = null;
+        $tail = substr($src, $closedAt, 400);
         if (
             preg_match(
                 '/^\}\s*,\s*\[\s*new\s+PermissionMiddleware\(\s*\$modx\s*,\s*\'([^\']+)\'\s*\)/',
-                substr($src, $closedAt, 200),
+                $tail,
                 $permMatch
             )
         ) {
             $perm = $permMatch[1];
+        } elseif (preg_match('/^\}\s*,\s*\[\s*new\s+AnyPermissionMiddleware\(\s*\$modx\s*,\s*\[(.*?)\]\s*\)/s', $tail, $anyMatch)) {
+            preg_match_all("/'([^']+)'/", $anyMatch[1], $m);
+            $perm = 'ANY:' . implode(',', $m[1]);
         }
 
         $groups[] = ['body' => $body, 'perm' => $perm];
@@ -77,8 +81,8 @@ if ($src === false || $src === '') {
 }
 
 $groups = $extractRouteGroups($src, '/extra-fields');
-if (count($groups) !== 2) {
-    $fail('expected two /extra-fields route groups (read + write), got ' . count($groups));
+if (count($groups) < 2) {
+    $fail('expected at least two /extra-fields route groups (read + write), got ' . count($groups));
 }
 
 /** @var array<string, string|null> $routePerm */
@@ -103,6 +107,7 @@ foreach ($groups as $group) {
 $expected = [
     'GET ' => null,
     'GET /{id}' => null,
+    'GET /{id}/combo-options' => 'ANY:msorder_list,msorder_view,msorder_save,msproduct_save,mscategory_save,mssetting_list,mssetting_view,mssetting_save,view_document',
     'POST ' => 'mssetting_save',
     'PUT /{id}' => 'mssetting_save',
     'DELETE /{id}' => 'mssetting_save',
