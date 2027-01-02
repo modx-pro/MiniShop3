@@ -267,8 +267,12 @@ class OptionCategoryService
     {
         $productIds = [];
 
-        // Products with direct parent
-        $q = $this->xpdo->newQuery(msProduct::class, ['parent' => $categoryId]);
+        // Products with direct parent. newQuery() does not call addDerivativeCriteria(),
+        // so class_key must be set explicitly or nested categories land here too (#1192).
+        $q = $this->xpdo->newQuery(msProduct::class, [
+            'parent' => $categoryId,
+            'class_key' => msProduct::class,
+        ]);
         $q->select('id');
 
         if ($q->prepare() && $q->stmt->execute()) {
@@ -281,6 +285,17 @@ class OptionCategoryService
 
         if ($q->prepare() && $q->stmt->execute()) {
             $additionalIds = $q->stmt->fetchAll(\PDO::FETCH_COLUMN);
+            // Guard against stray non-product IDs in the membership table (#1192).
+            if ($additionalIds !== []) {
+                $q = $this->xpdo->newQuery(msProduct::class, [
+                    'id:IN' => $additionalIds,
+                    'class_key' => msProduct::class,
+                ]);
+                $q->select('id');
+                $additionalIds = ($q->prepare() && $q->stmt->execute())
+                    ? $q->stmt->fetchAll(\PDO::FETCH_COLUMN)
+                    : [];
+            }
             $productIds = array_merge($productIds, $additionalIds);
         }
 
