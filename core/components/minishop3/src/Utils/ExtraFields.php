@@ -61,22 +61,49 @@ class ExtraFields
      */
     public function columnExists(string $class, string $columnName): bool
     {
-        if (!empty($class)) {
-            try {
-                $tableName = $this->modx->getTableName($class);
-                if ($tableName) {
-                    $stmt = $this->modx->prepare("SHOW COLUMNS FROM {$tableName} LIKE ?");
-                    $stmt->execute([$columnName]);
-                    $result = $stmt->fetch(PDO::FETCH_ASSOC);
-                    if ($result) {
-                        return true;
-                    }
-                }
-            } catch (PDOException $e) {
-                return false;
-            }
+        return $this->columnExistsDetailed($class, $columnName) === true;
+    }
+
+    /**
+     * Tri-state column check.
+     *
+     * Returns true/false when the schema was inspected successfully, or null
+     * when the check itself failed (connection/prepare/query error or the host
+     * table cannot be resolved). Callers that mutate field metadata must not
+     * treat null as a definitive "column missing" (#1193).
+     *
+     * @return bool|null null when the schema state is unknown
+     */
+    public function columnExistsDetailed(string $class, string $columnName): ?bool
+    {
+        if ($class === '') {
+            return false;
         }
-        return false;
+
+        try {
+            $tableName = $this->modx->getTableName($class);
+            if (!$tableName) {
+                return null;
+            }
+
+            $stmt = $this->modx->prepare("SHOW COLUMNS FROM {$tableName} LIKE ?");
+            if ($stmt === false) {
+                return null;
+            }
+
+            $stmt->execute([$columnName]);
+            $result = $stmt->fetch(PDO::FETCH_ASSOC);
+
+            return (bool) $result;
+        } catch (\Throwable $e) {
+            $this->modx->log(
+                modX::LOG_LEVEL_ERROR,
+                '[ExtraFields] columnExistsDetailed failed for ' . $class . '.' . $columnName
+                . ': ' . $e->getMessage()
+            );
+
+            return null;
+        }
     }
 
     /**

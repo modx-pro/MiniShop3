@@ -55,25 +55,39 @@ class ExtraFieldsService
         }
 
         try {
-            $migrationFile = $this->migrationGenerator->generateAddColumnMigration($field);
-        } catch (\Exception $e) {
+            $releaseLock = $this->migrationGenerator->acquireMigrationLock();
+        } catch (\Throwable $e) {
             $field->remove();
-            return ['success' => false, 'message' => 'Migration generation error: ' . $e->getMessage()];
+            return ['success' => false, 'message' => 'Migration lock error: ' . $e->getMessage()];
         }
 
-        $migrationResult = $this->runMigrations();
+        try {
+            try {
+                $migrationFile = $this->migrationGenerator->generateAddColumnMigration($field);
+            } catch (\Exception $e) {
+                $field->remove();
+                return ['success' => false, 'message' => 'Migration generation error: ' . $e->getMessage()];
+            }
 
-        if (!$migrationResult['success']) {
-            $field->remove();
+            $migrationResult = $this->runMigrations();
+
+            $postMigrationError = $this->handleAddMigrationOutcome(
+                $field,
+                $migrationResult,
+                $migrationFile
+            );
+            if ($postMigrationError !== null) {
+                return $postMigrationError;
+            }
+
             @unlink($migrationFile);
-            return $migrationResult;
+            $this->modx->log(
+                modX::LOG_LEVEL_INFO,
+                "[ExtraFieldsService] Migration file deleted: " . basename($migrationFile)
+            );
+        } finally {
+            $releaseLock();
         }
-
-        @unlink($migrationFile);
-        $this->modx->log(
-            modX::LOG_LEVEL_INFO,
-            "[ExtraFieldsService] Migration file deleted: " . basename($migrationFile)
-        );
 
         $this->extraFieldsUtil->loadMap();
         $this->extraFieldsUtil->clearCache();
@@ -111,25 +125,35 @@ class ExtraFieldsService
         // STI / unsupported hosts (e.g. legacy msProduct): metadata only — never ALTER site_content.
         if ($this->migrationGenerator->canHostExtraField($class)) {
             try {
-                $migrationFile = $this->migrationGenerator->generateDropColumnMigration($field);
-            } catch (\Exception $e) {
-                return ['success' => false, 'message' => 'Migration generation error: ' . $e->getMessage()];
+                $releaseLock = $this->migrationGenerator->acquireMigrationLock();
+            } catch (\Throwable $e) {
+                return ['success' => false, 'message' => 'Migration lock error: ' . $e->getMessage()];
             }
 
-            $migrationResult = $this->runMigrations();
+            try {
+                try {
+                    $migrationFile = $this->migrationGenerator->generateDropColumnMigration($field);
+                } catch (\Exception $e) {
+                    return ['success' => false, 'message' => 'Migration generation error: ' . $e->getMessage()];
+                }
 
-            if (!$migrationResult['success']) {
+                $migrationResult = $this->runMigrations();
+
+                $dropError = $this->handleDropMigrationOutcome($field, $migrationResult, $migrationFile);
+                if ($dropError !== null) {
+                    return $dropError;
+                }
+
+                $migrationName = basename($migrationFile);
+                $migrationOutput = $migrationResult['output'] ?? '';
                 @unlink($migrationFile);
-                return $migrationResult;
+                $this->modx->log(
+                    modX::LOG_LEVEL_INFO,
+                    "[ExtraFieldsService] Migration file deleted: {$migrationName}"
+                );
+            } finally {
+                $releaseLock();
             }
-
-            $migrationName = basename($migrationFile);
-            $migrationOutput = $migrationResult['output'] ?? '';
-            @unlink($migrationFile);
-            $this->modx->log(
-                modX::LOG_LEVEL_INFO,
-                "[ExtraFieldsService] Migration file deleted: {$migrationName}"
-            );
         } else {
             $this->modx->log(
                 modX::LOG_LEVEL_INFO,
@@ -278,6 +302,190 @@ class ExtraFieldsService
         }
 
         return ['success' => true];
+    }
+
+    /**
+     * Handle the ADD migration result and verify the column really exists (#1193).
+     *
+     * Phinx can report success while skipping the generated file (version already
+     * logged) or fail after a partial DDL. On every failure path the migration file
+     * is quarantined outside Phinx's *.php scan so it can be recovered without
+     * jamming later migrate() calls. Field metadata is removed only when the column
+     * is confidently absent; an unknown schema state preserves the row.
+     *
+     * @return array<string, mixed>|null Error response, or null when the column exists.
+     */
+    private function handleAddMigrationOutcome(
+        msExtraField $field,
+        array $migrationResult,
+        string $migrationFile
+    ): ?array {
+        $fieldKey = (string) $field->get('key');
+        $fieldClass = (string) $field->get('class');
+
+        if (!$migrationResult['success']) {
+            $state = $this->columnStateForField($field);
+            $retainedPath = $this->retainMigrationFile($migrationFile);
+
+            if ($state === true) {
+                // MySQL DDL auto-commits: the column may exist even when a later
+                // statement (e.g. index creation) failed. Keep metadata for manual check.
+                return $this->migrationError(
+                    "Migration failed after column '{$fieldKey}' may have been created for '{$fieldClass}';"
+                    . ' verify indexes manually. Migration file quarantined at: ' . $retainedPath,
+                    $migrationResult,
+                    $retainedPath
+                );
+            }
+
+            if ($state === null) {
+                return $this->migrationError(
+                    "Migration failed and the state of column '{$fieldKey}' could not be verified;"
+                    . ' field metadata was kept. Inspect the table before retrying.'
+                    . ' Migration file quarantined at: ' . $retainedPath,
+                    $migrationResult,
+                    $retainedPath
+                );
+            }
+
+            $field->remove();
+
+            return $this->migrationError(
+                "Migration failed and column '{$fieldKey}' was not created; the field record was rolled back."
+                . ' Migration file quarantined at: ' . $retainedPath,
+                $migrationResult,
+                $retainedPath
+            );
+        }
+
+        $state = $this->columnStateForField($field);
+
+        if ($state === true) {
+            return null;
+        }
+
+        $retainedPath = $this->retainMigrationFile($migrationFile);
+
+        if ($state === null) {
+            // Never roll metadata back when the schema check itself failed.
+            return $this->migrationError(
+                "Migration reported success but the state of column '{$fieldKey}' could not be verified;"
+                . ' field metadata was kept. Inspect the table before retrying.'
+                . ' Migration file quarantined at: ' . $retainedPath,
+                $migrationResult,
+                $retainedPath
+            );
+        }
+
+        $message = "Migration reported success but column '{$fieldKey}' was not created for '{$fieldClass}'"
+            . ' (possible migration version collision or a skipped Phinx version). The field record was rolled back.'
+            . ' Recovery: apply the quarantined SQL manually, or rename it back to *.php after removing'
+            . ' the colliding row from the Phinx log, then run migrations. Quarantined file: ' . $retainedPath;
+
+        $this->modx->log(modX::LOG_LEVEL_ERROR, '[ExtraFieldsService] ' . $message);
+        $field->remove();
+
+        return $this->migrationError($message, $migrationResult, $retainedPath);
+    }
+
+    /**
+     * Handle the DROP migration result. Null means the column is gone and the
+     * caller may unlink the file and remove metadata; any array is an error that
+     * preserves both the file (quarantined) and the field metadata.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function handleDropMigrationOutcome(
+        msExtraField $field,
+        array $migrationResult,
+        string $migrationFile
+    ): ?array {
+        $fieldKey = (string) $field->get('key');
+
+        if (!$migrationResult['success']) {
+            $retainedPath = $this->retainMigrationFile($migrationFile);
+
+            return $this->migrationError(
+                "Drop migration for column '{$fieldKey}' failed; field metadata was kept."
+                . ' Migration file quarantined at: ' . $retainedPath,
+                $migrationResult,
+                $retainedPath
+            );
+        }
+
+        $state = $this->columnStateForField($field);
+
+        if ($state === false) {
+            return null;
+        }
+
+        $retainedPath = $this->retainMigrationFile($migrationFile);
+
+        if ($state === null) {
+            return $this->migrationError(
+                "Drop migration reported success but the state of column '{$fieldKey}' could not be verified;"
+                . ' field metadata was kept. Inspect the table before retrying.'
+                . ' Migration file quarantined at: ' . $retainedPath,
+                $migrationResult,
+                $retainedPath
+            );
+        }
+
+        return $this->migrationError(
+            "Drop migration did not remove column '{$fieldKey}'; field metadata was kept."
+            . ' Migration file quarantined at: ' . $retainedPath,
+            $migrationResult,
+            $retainedPath
+        );
+    }
+
+    /**
+     * Move a failed migration out of Phinx's scan; never let quarantine errors
+     * mask the original migration outcome.
+     */
+    private function retainMigrationFile(string $migrationFile): string
+    {
+        try {
+            return $this->migrationGenerator->quarantineMigrationFile($migrationFile);
+        } catch (\Throwable $e) {
+            $this->modx->log(
+                modX::LOG_LEVEL_ERROR,
+                '[ExtraFieldsService] Failed to quarantine migration file ' . $migrationFile . ': ' . $e->getMessage()
+            );
+
+            return $migrationFile;
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $migrationResult
+     * @return array<string, mixed>
+     */
+    private function migrationError(string $message, array $migrationResult, string $retainedPath): array
+    {
+        $this->modx->log(modX::LOG_LEVEL_ERROR, '[ExtraFieldsService] ' . $message);
+
+        return [
+            'success' => false,
+            'message' => $message,
+            'migration' => basename($retainedPath),
+            'retained_file' => $retainedPath,
+            'output' => $migrationResult['output'] ?? '',
+            'detail' => is_string($migrationResult['message'] ?? null) ? $migrationResult['message'] : null,
+        ];
+    }
+
+    /**
+     * Tri-state column state for the field's host table (#1193).
+     *
+     * @return bool|null true/false when known, null when the check failed
+     */
+    protected function columnStateForField(msExtraField $field): ?bool
+    {
+        return $this->extraFieldsUtil->columnExistsDetailed(
+            (string) $field->get('class'),
+            (string) $field->get('key')
+        );
     }
 
     /**
