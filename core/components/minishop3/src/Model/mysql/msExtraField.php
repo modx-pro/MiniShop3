@@ -28,6 +28,7 @@ class msExtraField extends \MiniShop3\Model\msExtraField
             'index_type' => 'NONE',
             'active' => 0,
             'select_options' => null,
+            'combo_config' => null,
             'repeater_config' => null,
             'key_value_config' => null,
         ],

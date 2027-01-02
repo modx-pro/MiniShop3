@@ -128,9 +128,13 @@ class ConfigService
                 if (($source['type'] ?? null) === 'model' && empty($fieldData['resolved_options'])) {
                     try {
                         $source['limit'] = max(1, min(500, (int) ($source['limit'] ?? 500)));
-                        /** @var \MiniShop3\Services\ComboConfigManager $combo */
-                        $combo = $this->modx->services->get('ms3_combo_config_manager');
-                        $fieldData['resolved_options'] = $combo ? array_values($combo->resolveSelectOptions($source)) : [];
+                        if ($this->modx->services->has('ms3_combo_config_manager')) {
+                            /** @var \MiniShop3\Services\ComboConfigManager $combo */
+                            $combo = $this->modx->services->get('ms3_combo_config_manager');
+                            $fieldData['resolved_options'] = array_values($combo->resolveSelectOptions($source));
+                        } else {
+                            $fieldData['resolved_options'] = [];
+                        }
                     } catch (\Throwable $e) {
                         $this->modx->log(\MODX\Revolution\modX::LOG_LEVEL_WARN, '[ConfigService] combo resolve failed: ' . $e->getMessage());
                         $fieldData['resolved_options'] = [];

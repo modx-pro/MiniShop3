@@ -615,6 +615,9 @@ class ExtraFieldsService
         if ($class === '' || !class_exists($class) || !is_subclass_of($class, \xPDO\Om\xPDOObject::class)) {
             return ['success' => false, 'message' => 'Invalid combo source class'];
         }
+        if ($this->isDeniedComboClass($class)) {
+            return ['success' => false, 'message' => 'This model class is not allowed for combo source'];
+        }
 
         $valueField = $this->sanitizeFieldName((string) ($source['valueField'] ?? 'id'));
         $labelField = $this->sanitizeFieldName((string) ($source['labelField'] ?? 'name'));
@@ -701,6 +704,24 @@ class ExtraFieldsService
         return $field;
     }
 
+    private function isDeniedComboClass(string $class): bool
+    {
+        $denied = [
+            'MODX\\Revolution\\modUser',
+            'MODX\\Revolution\\modUserProfile',
+            'MODX\\Revolution\\modUserSetting',
+            'MODX\\Revolution\\modUserMessage',
+            'MODX\\Revolution\\modUserGroupMember',
+            'MODX\\Revolution\\modUserGroupRole',
+            'MODX\\Revolution\\modSession',
+            'MODX\\Revolution\\modDbRegisterQueue',
+            'MODX\\Revolution\\Registry\\modDbRegisterQueue',
+            'modUser',
+            'modUserProfile',
+        ];
+        return in_array($class, $denied, true);
+    }
+
     /**
      * Validate stored source before runtime resolution (defense against tampered DB rows).
      *
@@ -717,21 +738,7 @@ class ExtraFieldsService
         if ($class === '' || !class_exists($class) || !is_subclass_of($class, \xPDO\Om\xPDOObject::class)) {
             return null;
         }
-
-        $denied = [
-            'MODX\\Revolution\\modUser',
-            'MODX\\Revolution\\modUserProfile',
-            'MODX\\Revolution\\modUserSetting',
-            'MODX\\Revolution\\modUserMessage',
-            'MODX\\Revolution\\modUserGroupMember',
-            'MODX\\Revolution\\modUserGroupRole',
-            'MODX\\Revolution\\modSession',
-            'MODX\\Revolution\\modDbRegisterQueue',
-            'MODX\\Revolution\\Registry\\modDbRegisterQueue',
-            'modUser',
-            'modUserProfile',
-        ];
-        if (in_array($class, $denied, true)) {
+        if ($this->isDeniedComboClass($class)) {
             return null;
         }
 
@@ -859,11 +866,11 @@ class ExtraFieldsService
             return [];
         }
         // Reuse ComboConfigManager resolver (model/static) after normalization.
-        /** @var \MiniShop3\Services\ComboConfigManager $combo */
-        $combo = $this->modx->services->get('ms3_combo_config_manager');
-        if (!$combo) {
+        if (!$this->modx->services->has('ms3_combo_config_manager')) {
             return [];
         }
+        /** @var \MiniShop3\Services\ComboConfigManager $combo */
+        $combo = $this->modx->services->get('ms3_combo_config_manager');
         $options = $combo->resolveSelectOptions($normalized);
         return is_array($options) ? array_values($options) : [];
     }
@@ -887,9 +894,13 @@ class ExtraFieldsService
                 $field['resolved_options'] = [];
                 return $field;
             }
+            if (!$this->modx->services->has('ms3_combo_config_manager')) {
+                $field['resolved_options'] = [];
+                return $field;
+            }
             /** @var \MiniShop3\Services\ComboConfigManager $combo */
             $combo = $this->modx->services->get('ms3_combo_config_manager');
-            $field['resolved_options'] = $combo ? array_values($combo->resolveSelectOptions($normalized)) : [];
+            $field['resolved_options'] = array_values($combo->resolveSelectOptions($normalized));
         } catch (\Throwable $e) {
             $this->modx->log(modX::LOG_LEVEL_WARN, '[ExtraFieldsService] combo resolve failed: ' . $e->getMessage());
             $field['resolved_options'] = [];
