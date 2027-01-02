@@ -254,10 +254,10 @@
 import { Checkbox, ColorPicker, DatePicker, InputNumber, InputText, Message, Select, Textarea, ToggleSwitch } from 'primevue'
 import { computed, ref, watch } from 'vue'
 
+import request from '../request.js'
 import { fieldHtmlId as buildFieldHtmlId } from '../utils/fieldHtmlId.js'
 import { formatLocalDateYmd } from '../utils/formatLocalDateYmd.js'
 import { getKeyValueConfigFromField, serializeKeyValueForPost } from '../utils/keyValueField.js'
-import request from '../request.js'
 import { getRepeaterConfigFromField } from '../utils/repeaterField.js'
 import { DATEFIELD_XTYPE, parseDateFieldValue, parseStructuredExtraFieldValue } from '../utils/structuredExtraField.js'
 import AutocompleteCombo from './AutocompleteCombo.vue'

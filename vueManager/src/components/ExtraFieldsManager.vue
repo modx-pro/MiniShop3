@@ -402,7 +402,7 @@ async function createField() {
     let comboConfig = null
     try {
       comboConfig = buildComboConfigFromForm(fieldForm.value)
-    } catch (e) {
+    } catch {
       toast.add({
         severity: 'warn',
         summary: _('ms3_vue_validation'),
@@ -480,7 +480,7 @@ async function updateField() {
     let comboConfig = null
     try {
       comboConfig = buildComboConfigFromForm(fieldForm.value)
-    } catch (e) {
+    } catch {
       toast.add({
         severity: 'warn',
         summary: _('ms3_vue_validation'),
