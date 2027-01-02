@@ -118,30 +118,42 @@ class ProductOptionLoader
             ];
         }
 
-        $q = $this->xpdo->newQuery(msCategoryMember::class, ['product_id:IN' => $productIds]);
-        $q->select('product_id,category_id');
-        if ($q->prepare() && $q->stmt->execute()) {
-            while ($row = $q->stmt->fetch(\PDO::FETCH_ASSOC)) {
-                $pid = (int)$row['product_id'];
-                $cid = (int)$row['category_id'];
-                if ($cid > 0 && isset($out[$pid])) {
-                    $out[$pid]['category_ids'][] = $cid;
-                }
-            }
-        }
-
-        $c = $this->xpdo->newQuery(msProduct::class, ['id:IN' => $productIds]);
+        // Resolve real products first: newQuery() does not call
+        // addDerivativeCriteria(), so non-product resource IDs must be excluded
+        // before their category memberships are considered (#1192).
+        $validProductIds = [];
+        $c = $this->xpdo->newQuery(msProduct::class, [
+            'id:IN' => $productIds,
+            'class_key' => msProduct::class,
+        ]);
         $c->select('id,parent');
         if ($c->prepare() && $c->stmt->execute()) {
             while ($row = $c->stmt->fetch(\PDO::FETCH_ASSOC)) {
                 $pid = (int)$row['id'];
                 $parent = (int)$row['parent'];
+                $validProductIds[] = $pid;
                 if (!isset($out[$pid])) {
                     continue;
                 }
                 $out[$pid]['parent_category_id'] = $parent;
                 if ($parent > 0) {
                     $out[$pid]['category_ids'][] = $parent;
+                }
+            }
+        }
+
+        // Only read memberships for confirmed products so stray non-product
+        // IDs in ms3_category_members cannot inject categories (#1192).
+        if ($validProductIds !== []) {
+            $q = $this->xpdo->newQuery(msCategoryMember::class, ['product_id:IN' => $validProductIds]);
+            $q->select('product_id,category_id');
+            if ($q->prepare() && $q->stmt->execute()) {
+                while ($row = $q->stmt->fetch(\PDO::FETCH_ASSOC)) {
+                    $pid = (int)$row['product_id'];
+                    $cid = (int)$row['category_id'];
+                    if ($cid > 0 && isset($out[$pid])) {
+                        $out[$pid]['category_ids'][] = $cid;
+                    }
                 }
             }
         }
