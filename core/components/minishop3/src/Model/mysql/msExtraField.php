@@ -28,6 +28,7 @@ class msExtraField extends \MiniShop3\Model\msExtraField
             'index_type' => 'NONE',
             'active' => 0,
             'select_options' => null,
+            'combo_config' => null,
             'repeater_config' => null,
             'key_value_config' => null,
         ],
@@ -121,6 +122,11 @@ class msExtraField extends \MiniShop3\Model\msExtraField
                 'default' => 0,
             ],
             'select_options' => [
+                'dbtype' => 'text',
+                'phptype' => 'string',
+                'null' => true,
+            ],
+            'combo_config' => [
                 'dbtype' => 'text',
                 'phptype' => 'string',
                 'null' => true,

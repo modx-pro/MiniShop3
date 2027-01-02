@@ -118,6 +118,30 @@ class ConfigService
                 $fieldData = array_merge($fieldData, $config);
             }
 
+            if (($fieldData['xtype'] ?? '') === 'ms3-combo-select') {
+                $comboConfig = $fieldData['combo_config'] ?? null;
+                if (is_string($comboConfig) && $comboConfig !== '') {
+                    $decoded = json_decode($comboConfig, true);
+                    $comboConfig = is_array($decoded) ? $decoded : null;
+                }
+                $source = is_array($comboConfig) && is_array($comboConfig['source'] ?? null) ? $comboConfig['source'] : null;
+                if (($source['type'] ?? null) === 'model' && empty($fieldData['resolved_options'])) {
+                    try {
+                        $source['limit'] = max(1, min(500, (int) ($source['limit'] ?? 500)));
+                        if ($this->modx->services->has('ms3_combo_config_manager')) {
+                            /** @var \MiniShop3\Services\ComboConfigManager $combo */
+                            $combo = $this->modx->services->get('ms3_combo_config_manager');
+                            $fieldData['resolved_options'] = array_values($combo->resolveSelectOptions($source));
+                        } else {
+                            $fieldData['resolved_options'] = [];
+                        }
+                    } catch (\Throwable $e) {
+                        $this->modx->log(\MODX\Revolution\modX::LOG_LEVEL_WARN, '[ConfigService] combo resolve failed: ' . $e->getMessage());
+                        $fieldData['resolved_options'] = [];
+                    }
+                }
+            }
+
             $fields[] = $fieldData;
         }
 

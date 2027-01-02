@@ -171,6 +171,20 @@ $_lang['ms3_vue_xtype_datefield'] = 'Дата';
 $_lang['ms3_vue_select_options_label'] = 'Варианты списка';
 $_lang['ms3_vue_select_options_placeholder'] = "value1==Первый вариант\nvalue2==Второй вариант\nvalue3==Третий вариант";
 $_lang['ms3_vue_select_options_help'] = 'Формат: значение==подпись (по одному на строку). Если подпись не указана, будет использовано значение.';
+$_lang['ms3_vue_combo_source_label'] = 'Источник вариантов';
+$_lang['ms3_vue_combo_source_help'] = 'Фиксированный список или варианты из xPDO-модели (справочника).';
+$_lang['ms3_vue_combo_source_static'] = 'Фиксированный список';
+$_lang['ms3_vue_combo_source_model'] = 'Из модели';
+$_lang['ms3_vue_combo_class_label'] = 'Класс модели';
+$_lang['ms3_vue_combo_class_help'] = 'Полный PHP-класс xPDO-модели, например MiniShop3\\Model\\msVendor.';
+$_lang['ms3_vue_combo_value_field_label'] = 'Поле значения';
+$_lang['ms3_vue_combo_label_field_label'] = 'Поле подписи';
+$_lang['ms3_vue_combo_label_template_label'] = 'Шаблон подписи (опционально)';
+$_lang['ms3_vue_combo_label_template_help'] = 'Можно использовать плейсхолдеры вида {name} или {first_name} {last_name}.';
+$_lang['ms3_vue_combo_where_label'] = 'Фильтр where (JSON)';
+$_lang['ms3_vue_combo_sort_label'] = 'Сортировка (JSON)';
+$_lang['ms3_vue_combo_limit_label'] = 'Лимит';
+$_lang['ms3_vue_combo_config_invalid_json'] = 'Некорректный JSON в настройках источника (where/sort).';
 
 // Repeater field
 $_lang['ms3_vue_repeater_schema_label'] = 'Схема повторителя';

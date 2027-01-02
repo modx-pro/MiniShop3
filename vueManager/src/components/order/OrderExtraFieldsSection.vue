@@ -25,11 +25,15 @@ const visibleFields = computed(() => props.extraFields.filter(field => field.act
 function getFieldConfig(field) {
   return {
     id: String(field.id ?? field.key),
+    fieldId: field.id,
     name: field.key,
     xtype: field.xtype || 'textfield',
     label: field.label || field.key,
     description: field.description || '',
+    select_options: field.select_options || '',
     config: {
+      select_options: field.select_options || '',
+      combo_config: field.combo_config || null,
       repeater_config: field.repeater_config,
       key_value_config: field.key_value_config,
     },

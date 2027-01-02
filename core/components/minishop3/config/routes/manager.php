@@ -209,6 +209,26 @@ $router->group('/api/mgr', function ($router) use ($modx) {
         });
     });
 
+    // Extra field combo options resolve model data (PII-capable models) — same gate as model-fields (#613)
+    $router->group('/extra-fields', function ($router) use ($modx) {
+        $router->get('/{id}/combo-options', function ($params) use ($modx) {
+            $controller = new \MiniShop3\Controllers\Api\Manager\ExtraFieldsController($modx);
+            return $controller->getComboOptions($params);
+        });
+    }, [
+        new AnyPermissionMiddleware($modx, [
+            'msorder_list',
+            'msorder_view',
+            'msorder_save',
+            'msproduct_save',
+            'mscategory_save',
+            'mssetting_list',
+            'mssetting_view',
+            'mssetting_save',
+            'view_document',
+        ]),
+    ]);
+
     // Extra fields writes: schema mutations require mssetting_save (#381)
     $router->group('/extra-fields', function ($router) use ($modx) {
         $router->post('', function ($params) use ($modx) {
