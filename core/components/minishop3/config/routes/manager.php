@@ -881,17 +881,26 @@ $router->group('/api/mgr', function ($router) use ($modx) {
         new PermissionMiddleware($modx, 'msorder_list')
     ]);
 
+    // Orders delete: removing an order record requires msorder_remove, not msorder_save (#1191)
+    $router->group('/orders', function ($router) use ($modx) {
+        // Bulk delete - must be before /{id} route
+        $router->delete('/bulk', function ($params) use ($modx) {
+            $data = json_decode(file_get_contents('php://input'), true) ?: [];
+            return (new \MiniShop3\Controllers\Api\Manager\OrdersController($modx))->bulkDelete($data);
+        });
+        $router->delete('/{id}', function ($params) use ($modx) {
+            return (new \MiniShop3\Controllers\Api\Manager\OrdersController($modx))->delete($params);
+        });
+    }, [
+        new PermissionMiddleware($modx, 'msorder_remove')
+    ]);
+
     // Orders writes: mutations require msorder_save (#377)
     $router->group('/orders', function ($router) use ($modx) {
         // Create new order - must be before /{id} route
         $router->post('', function ($params) use ($modx) {
             $data = json_decode(file_get_contents('php://input'), true) ?: [];
             return (new \MiniShop3\Controllers\Api\Manager\OrdersController($modx))->create($data);
-        });
-        // Bulk delete - must be before /{id} route
-        $router->delete('/bulk', function ($params) use ($modx) {
-            $data = json_decode(file_get_contents('php://input'), true) ?: [];
-            return (new \MiniShop3\Controllers\Api\Manager\OrdersController($modx))->bulkDelete($data);
         });
         // Finalize order (convert draft to final) - must be before /{id} route
         $router->post('/{id}/finalize', function ($params) use ($modx) {
@@ -909,9 +918,6 @@ $router->group('/api/mgr', function ($router) use ($modx) {
             return (new \MiniShop3\Controllers\Api\Manager\OrdersController($modx))
                 ->update(array_merge($params, $data, $_POST));
         });
-        $router->delete('/{id}', function ($params) use ($modx) {
-            return (new \MiniShop3\Controllers\Api\Manager\OrdersController($modx))->delete($params);
-        });
         $router->post('/{id}/products', function ($params) use ($modx) {
             $data = json_decode(file_get_contents('php://input'), true) ?: [];
             return (new \MiniShop3\Controllers\Api\Manager\OrdersController($modx))
@@ -922,6 +928,7 @@ $router->group('/api/mgr', function ($router) use ($modx) {
             return (new \MiniShop3\Controllers\Api\Manager\OrdersController($modx))
                 ->updateProduct(array_merge($params, $data));
         });
+        // Removing a product line edits order contents, so it stays under msorder_save (#1191)
         $router->delete('/{id}/products/{order_product_id}', function ($params) use ($modx) {
             $data = json_decode(file_get_contents('php://input'), true) ?: [];
             return (new \MiniShop3\Controllers\Api\Manager\OrdersController($modx))
